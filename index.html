@@ -453,7 +453,9 @@ async function startApp(user){
     $('defect').innerHTML = '<option value="">Select defect…</option>' + c.defects.map(d => '<option>' + esc(d) + '</option>').join('');
     $('defNote').textContent = c.defectNote || '';
   }
+  const draft = readDraft();
   resetForm(true);
+  if (draft) applyDraft(draft);
   refreshOpen();
   refreshFeed();
   clearInterval(feedTimer);
@@ -633,6 +635,7 @@ function resetForm(full){
   photos = []; renderPhotos();
   if (full) { $('loadUnit').value = ''; $('loadMsg').textContent = ''; setModeUi(false); }
   badges();
+  saveDraftSoon();
 }
 $('resetBtn').addEventListener('click', () => { if (confirmLeave()) { resetForm(true); $('result').classList.add('hidden'); } });
 function confirmLeave(){
@@ -685,6 +688,7 @@ $('saveBtn').addEventListener('click', async () => {
 
 /* ===================== PHOTOS ===================== */
 function renderPhotos(){
+  saveDraftSoon();
   $('photos').innerHTML = photos.map(p =>
     '<div class="ph' + (p.status === 'failed' ? ' fail' : '') + '" data-k="' + esc(p.key) + '">' +
       (p.thumb ? '<img src="' + p.thumb + '" alt="">' : '') +
@@ -798,7 +802,7 @@ async function startStream(){
   stopStream();
   try {
     camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
-      facingMode: { ideal: camFacing }, width: { ideal: 2560 }, height: { ideal: 1440 } } });
+      facingMode: { ideal: camFacing }, width: { ideal: camMode === 'scan' ? 3840 : 2560 }, height: { ideal: camMode === 'scan' ? 2160 : 1440 } } });
     $('camVideo').srcObject = camStream;
     await $('camVideo').play().catch(() => {});
     setupTrackControls();
@@ -914,12 +918,21 @@ async function pickEngines(){
 
 // Each frame is read in turn as: straight, straight with a second threshold method, and turned
 // ±12°, ±24°, ±36° — so a label held at a slant (or sideways, which ZXing turns itself) still reads.
-const SCAN_PASSES = [{ a: 0 }, { a: 0, b: 'GlobalHistogram' }, { a: 12 }, { a: -12 }, { a: 24 }, { a: -24 }, { a: 36 }, { a: -36 }];
+const SCAN_PASSES = [{ a: 0 }, { crop: 0.55 }, { a: 0, b: 'GlobalHistogram' }, { a: 12 }, { a: -12 }, { a: 24 }, { a: -24 }, { a: 36 }, { a: -36 }];
 let scanCanvas = null, scanPass = 0;
 function frameData(v, pass){
   if (!scanCanvas) scanCanvas = document.createElement('canvas');
   const P = SCAN_PASSES[pass] || SCAN_PASSES[0];
   const vw = v.videoWidth || v.naturalWidth, vh = v.videoHeight || v.naturalHeight;
+  if (P.crop) {
+    // Middle of the frame at the camera's full resolution — nothing is shrunk, so fine bars stay sharp.
+    const cw = Math.round(vw * P.crop), ch = Math.round(vh * P.crop);
+    scanCanvas.width = cw; scanCanvas.height = ch;
+    const c2 = scanCanvas.getContext('2d', { willReadFrequently: true });
+    c2.setTransform(1, 0, 0, 1, 0, 0);
+    c2.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, cw, ch);
+    return c2.getImageData(0, 0, cw, ch);
+  }
   const scale = Math.min(1, 1920 / Math.max(vw, vh));
   const w = Math.round(vw * scale), h = Math.round(vh * scale);
   scanCanvas.width = w; scanCanvas.height = h;
@@ -937,13 +950,30 @@ async function wasmRead(src, pass){
   return res.filter(r => r.isValid && r.text).map(r => r.text);
 }
 
-let scanEngines = null;
+let scanEngines = null, imgCap = null, scanStartedAt = 0, lastHiRes = 0;
+/* Every few seconds without a read, take a full-resolution still from the camera (phones that support it) and read that. */
+async function hiResTry(){
+  lastHiRes = Date.now();
+  let blob = null;
+  try { blob = await imgCap.takePhoto(torchOn ? {} : { fillLightMode: 'off' }); }
+  catch (e) { try { blob = await imgCap.takePhoto(); } catch (e2) { imgCap = null; return []; } }
+  if (!blob || scanDone) return [];
+  let vals = (await ZXingWASM.readBarcodes(blob, ZXW_OPTS)).filter(r => r.isValid && r.text).map(r => r.text);
+  if (!vals.some(x => looksLikeSerial(cleanCode(x)))) {
+    const img = await readImage(blob);
+    for (let p = 0; p < SCAN_PASSES.length && !vals.some(x => looksLikeSerial(cleanCode(x))); p++) vals = vals.concat(await wasmRead(img, p));
+  }
+  return vals;
+}
 async function startScan(){
   lastRead = ''; readCount = 0; scanDone = false; scanPass = 0;
   setScanMsg('Starting scanner…');
   try { scanEngines = await pickEngines(); }
   catch (e) { setScanMsg('The scanner could not load. Check the internet, use 📸 Photo scan, or type the serial number.'); return; }
   setScanMsg('Fit the SN barcode in the box — straight or sideways. Tap the screen to focus. Use the torch if it is dark.');
+  imgCap = null;
+  try { const tr = camTrack(); if (tr && 'ImageCapture' in window && scanEngines.wasm) imgCap = new ImageCapture(tr); } catch (e) {}
+  scanStartedAt = Date.now(); lastHiRes = 0;
   clearInterval(scanTimer);
   scanTimer = setInterval(scanTick, 90);
 }
@@ -953,6 +983,14 @@ async function scanTick(){
   scanBusy = true;
   try {
     let vals = [];
+    const now = Date.now();
+    if (imgCap && now - scanStartedAt > 1800 && now - lastHiRes > 2600) {
+      setScanMsg('Taking a sharp full-resolution shot… hold still');
+      vals = await hiResTry();
+      if (!scanDone && !vals.some(x => looksLikeSerial(cleanCode(x)))) setScanMsg('Fit the SN barcode in the box — straight or sideways. Tap the screen to focus. Use the torch if it is dark.');
+      handleReads(vals, true);
+      return;
+    }
     if (scanEngines.native) {
       try { vals = (await detector.detect(v)).map(c => c.rawValue); } catch (e) {}
     }
@@ -1110,6 +1148,55 @@ $('uSave').addEventListener('click', async () => {
   } catch (e) { $('uErr').textContent = e.message; }
   finally { b.disabled = false; }
 });
+
+/* ===================== DRAFT (auto-saved on this phone) ===================== */
+let draftTimer = null;
+function draftKey(){ return 'qc_draft_' + (me ? me.id : 'anon'); }
+function collectDraft(){
+  return {
+    v: 1, t: Date.now(), edit: $('mEdit').classList.contains('on'), loadedRow: loadedRow, loadedUnit: loadedUnit,
+    loadUnit: $('loadUnit').value, batch: $('batch').value, box: $('box').value, unit: $('unit').value, model: $('model').value,
+    voc: $('voc').textContent, vocResolved: vocResolved,
+    results: CHECKS.map((c, i) => { const r = document.querySelector('input[name="c' + i + '"]:checked'); return r ? r.value : ''; }),
+    repro: (document.querySelector('input[name="repro"]:checked') || {}).value || '',
+    defect: $('defect').value, status: $('status').value, rem: $('rem').value,
+    photos: photos.filter(p => p.id && p.status === 'done').map(p => ({ id: p.id, thumb: p.thumb || '', fresh: !!p.fresh }))
+  };
+}
+function draftIsEmpty(d){ return !d.box && !d.unit && !d.rem && !d.photos.length && !d.results.some(Boolean) && !d.repro && !d.defect && !d.loadedRow; }
+function saveDraftNow(){
+  clearTimeout(draftTimer);
+  if (!me || !CHECKS.length) return;
+  const d = collectDraft();
+  if (draftIsEmpty(d)) { store.del(draftKey()); return; }
+  try { localStorage.setItem(draftKey(), JSON.stringify(d)); }
+  catch (e) { d.photos.forEach(p => p.thumb = ''); store.set(draftKey(), JSON.stringify(d)); } // storage full: keep the photo links, drop the previews
+}
+function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraftNow, 300); }
+function readDraft(){ try { const d = JSON.parse(store.get(draftKey()) || 'null'); return d && d.v === 1 && !draftIsEmpty(d) ? d : null; } catch (e) { return null; } }
+function applyDraft(d){
+  setModeUi(!!d.edit);
+  loadedRow = d.loadedRow || 0; loadedUnit = d.loadedUnit || '';
+  $('loadUnit').value = d.loadUnit || '';
+  if (d.batch) $('batch').value = d.batch;
+  $('box').value = d.box || ''; $('unit').value = d.unit || ''; $('model').value = d.model || '';
+  $('voc').textContent = d.voc || 'Scan the unit serial number'; vocResolved = d.vocResolved !== false;
+  (d.results || []).forEach((v, i) => { if (!v) return; const k = v === 'N/A' ? 'na' : String(v).toLowerCase(); const el = $('c' + i + k); if (el) el.checked = true; });
+  const rp = { Yes: 'rY', No: 'rN', Open: 'rO' }[d.repro]; if (rp) $(rp).checked = true;
+  setSelect('defect', d.defect); $('status').value = d.status || 'Open'; $('rem').value = d.rem || '';
+  photos = (d.photos || []).map(p => ({ key: p.id, id: p.id, status: 'done', thumb: p.thumb, fresh: p.fresh }));
+  renderPhotos();
+  const noThumb = photos.filter(p => !p.thumb).map(p => p.id); if (noThumb.length) loadThumbs(noThumb);
+  if (!vocResolved && d.unit) loadVoc();
+  if (d.unit && !d.model) updateModel();
+  badges();
+  if (d.loadedRow) $('loadMsg').textContent = 'Restored your unsaved changes to row ' + d.loadedRow + '.';
+  toast('Your unsaved inspection was restored.', 3500);
+}
+$('tab-inspect').addEventListener('input', saveDraftSoon);
+$('tab-inspect').addEventListener('change', saveDraftSoon);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraftNow(); });
+window.addEventListener('pagehide', saveDraftNow);
 
 /* ===================== START ===================== */
 window.addEventListener('beforeunload', e => { if (photos.some(p => p.status === 'uploading') || busySave) { e.preventDefault(); e.returnValue = ''; } });
