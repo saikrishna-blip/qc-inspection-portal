@@ -1,0 +1,12 @@
+{
+  "name": "QC Inspection Portal",
+  "short_name": "QC Inspection",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eef2f6",
+  "theme_color": "#0d3b66",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
