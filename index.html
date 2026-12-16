@@ -116,9 +116,17 @@ table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spa
 .cam .side{min-width:96px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer}
 .cam .topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;background:linear-gradient(#000a,#0000)}
 .cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
-.cam .strip{position:absolute;left:12px;bottom:112px;display:flex;gap:6px}
+.cam .strip{position:absolute;left:12px;top:74px;display:flex;gap:6px}
 .cam .strip img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:2px solid #fff}
-.cam .aim{position:absolute;left:12%;right:12%;top:38%;height:24%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.cam .aim{position:absolute;left:8%;right:8%;top:24%;height:40%;border:3px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.38);transition:border-color .15s}
+.cam .aim.ok{border-color:#34c759}
+.cam .laser{position:absolute;left:4%;right:4%;height:2px;background:#ff3b30;box-shadow:0 0 10px #ff3b30;animation:las 1.4s ease-in-out infinite alternate}
+@keyframes las{from{top:10%}to{top:90%}}
+.cam .tbtn{border:0;border-radius:999px;padding:8px 14px;min-height:40px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;white-space:nowrap}
+.cam .tbtn.on{background:#ffd54a;color:#000}
+.cam .scanmsg{position:absolute;left:14px;right:14px;top:67%;text-align:center;color:#fff;font-weight:600;font-size:14px;text-shadow:0 1px 3px #000}
+.cam .zoomrow{position:absolute;left:18px;right:18px;bottom:118px;display:flex;gap:10px;align-items:center;color:#fff;font-size:13px;font-weight:600}
+.cam .zoomrow input{flex:1;accent-color:#ffd54a}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:70;background:#1b2530;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -339,9 +347,11 @@ table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spa
 <!-- ============ CAMERA ============ -->
 <div class="cam hidden" id="cam">
   <video id="camVideo" playsinline muted autoplay></video>
-  <div class="aim hidden" id="camAim"></div>
+  <div class="aim hidden" id="camAim"><div class="laser"></div></div>
   <div class="flash" id="camFlash"></div>
-  <div class="topbar"><b id="camTitle">Take photo</b><span id="camInfo" class="small"></span></div>
+  <div class="topbar"><div><b id="camTitle">Take photo</b><div id="camInfo" class="small"></div></div><button class="tbtn hidden" id="camTorch" type="button">🔦 Torch off</button></div>
+  <div class="scanmsg hidden" id="scanMsg"></div>
+  <div class="zoomrow hidden" id="zoomRow"><span>Zoom</span><input type="range" id="camZoom" min="1" max="2" step="0.1" value="1"><span id="zoomVal">1.0×</span></div>
   <div class="strip" id="camStrip"></div>
   <div class="bar">
     <button class="side" id="camFlip" type="button">⟲ Flip</button>
@@ -751,38 +761,107 @@ async function handleFiles(files){
 }
 
 /* ===================== CAMERA (live) + BARCODE ===================== */
-let camStream = null, camFacing = 'environment', camMode = 'photo', scanTarget = null, scanTimer = null, detector = null;
+let camStream = null, camFacing = 'environment', camMode = 'photo', scanTarget = null, scanTimer = null;
+let detector = null, scanEngine = '', scanBusy = false, torchOn = false;
+let lastRead = '', lastReadAt = 0, readCount = 0, scanDone = false;
 const hasLiveCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-const hasBarcode = 'BarcodeDetector' in window;
+const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';
+
+/** A serial number: 10–20 letters/digits. EAN/UPC product codes (8 or 13 digits) are not serials. */
+function cleanCode(v){ return String(v || '').trim().toUpperCase().replace(/^S\/?N\s*[:#-]?\s*/, '').replace(/\s+/g, ''); }
+function looksLikeSerial(v){ return /^[A-Z0-9-]{10,20}$/.test(v) && !/^\d{13}$/.test(v) && !/^\d{12}$/.test(v); }
+
+function camTrack(){ return camStream ? camStream.getVideoTracks()[0] : null; }
+function setScanMsg(t){ $('scanMsg').textContent = t; $('scanMsg').classList.toggle('hidden', !t); }
 
 async function openCam(mode, target){
   camMode = mode; scanTarget = target || null;
-  if (!hasLiveCam) { if (mode === 'photo') $('capIn').click(); else toast('Camera is not available in this browser.'); return; }
+  if (!hasLiveCam) { if (mode === 'photo') $('capIn').click(); else toast('Camera is not available in this browser. Type the serial number.'); return; }
   if (mode === 'photo' && !$('unit').value.trim()) { toast('Scan the unit serial number first, then take photos.', 3500); return; }
   $('cam').classList.remove('hidden');
-  $('camTitle').textContent = mode === 'photo' ? 'Photo · ' + $('unit').value.trim() : 'Scan barcode';
+  const label = { box: 'gift box SN', unit: 'unit SN', loadUnit: 'unit SN' }[target] || 'serial number';
+  $('camTitle').textContent = mode === 'photo' ? 'Photo · ' + $('unit').value.trim() : 'Scan ' + label;
   $('camShot').classList.toggle('hidden', mode !== 'photo');
   $('camAim').classList.toggle('hidden', mode !== 'scan');
+  $('camAim').classList.remove('ok');
   $('camStrip').innerHTML = ''; $('camInfo').textContent = '';
+  setScanMsg('');
   await startStream();
-  if (mode === 'scan') startScan();
+  if (mode === 'scan' && camStream) startScan();
 }
+
 async function startStream(){
   stopStream();
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: camFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+      facingMode: { ideal: camFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     $('camVideo').srcObject = camStream;
     await $('camVideo').play().catch(() => {});
+    setupTrackControls();
   } catch (e) {
     closeCam();
     if (camMode === 'photo') { toast('Live camera blocked — opening the phone camera instead.', 3000); $('capIn').click(); }
-    else toast('Camera permission was refused. Type the serial number instead.', 3500);
+    else toast('Camera permission was refused. Allow the camera for this site, or type the serial number.', 4000);
   }
 }
-function stopStream(){ if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
-function closeCam(){ clearInterval(scanTimer); scanTimer = null; stopStream(); $('cam').classList.add('hidden'); }
+
+function setupTrackControls(){
+  const tr = camTrack(); if (!tr) return;
+  let caps = {};
+  try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (e) {}
+  torchOn = false; updTorchBtn();
+  $('camTorch').classList.toggle('hidden', !caps.torch);
+  const adv = {};
+  if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+  if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+    const z = $('camZoom');
+    z.min = caps.zoom.min; z.max = Math.min(caps.zoom.max, 8); z.step = caps.zoom.step || 0.1;
+    // A little zoom lets the phone stay far enough away to focus on a small label.
+    const want = camMode === 'scan' ? Math.min(2, caps.zoom.max) : caps.zoom.min;
+    z.value = Math.max(caps.zoom.min, want);
+    adv.zoom = Number(z.value);
+    $('zoomVal').textContent = Number(z.value).toFixed(1) + '×';
+    $('zoomRow').classList.remove('hidden');
+  } else {
+    $('zoomRow').classList.add('hidden');
+  }
+  if (Object.keys(adv).length) tr.applyConstraints({ advanced: [adv] }).catch(() => {});
+}
+
+function updTorchBtn(){
+  const b = $('camTorch');
+  b.textContent = torchOn ? '🔦 Torch on' : '🔦 Torch off';
+  b.classList.toggle('on', torchOn);
+}
+$('camTorch').addEventListener('click', async () => {
+  const tr = camTrack(); if (!tr) return;
+  try { await tr.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; }
+  catch (e) { toast('The torch is not available on this camera.'); }
+  updTorchBtn();
+});
+$('camZoom').addEventListener('input', () => {
+  const v = Number($('camZoom').value);
+  $('zoomVal').textContent = v.toFixed(1) + '×';
+  const tr = camTrack(); if (tr) tr.applyConstraints({ advanced: [{ zoom: v }] }).catch(() => {});
+});
+
+function stopStream(){
+  if (camStream) {
+    const tr = camTrack();
+    if (tr && torchOn) { try { tr.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {} }
+    camStream.getTracks().forEach(t => t.stop()); camStream = null;
+  }
+  torchOn = false;
+}
+function closeCam(){ clearInterval(scanTimer); scanTimer = null; stopStream(); $('cam').classList.add('hidden'); setScanMsg(''); }
 $('camDone').addEventListener('click', closeCam);
-$('camFlip').addEventListener('click', async () => { camFacing = camFacing === 'environment' ? 'user' : 'environment'; await startStream(); });
+$('camFlip').addEventListener('click', async () => {
+  camFacing = camFacing === 'environment' ? 'user' : 'environment';
+  clearInterval(scanTimer); scanTimer = null;
+  await startStream();
+  if (camMode === 'scan' && camStream) startScan();
+});
+
 let shots = 0;
 $('camShot').addEventListener('click', async () => {
   const v = $('camVideo'); if (!v.videoWidth) return;
@@ -798,34 +877,100 @@ $('camShot').addEventListener('click', async () => {
 });
 $('camBtn').addEventListener('click', () => openCam('photo'));
 
-async function startScan(){
-  try {
-    if (!detector) {
-      const want = ['code_128','code_39','code_93','ean_13','ean_8','upc_a','itf','qr_code','data_matrix'];
-      const have = BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats() : want;
-      detector = new BarcodeDetector({ formats: want.filter(f => have.includes(f)) });
-    }
-  } catch (e) { closeCam(); toast('Barcode scanning is not supported here. Type the serial number.'); return; }
-  $('camInfo').textContent = 'Point at the serial number barcode';
-  scanTimer = setInterval(async () => {
-    const v = $('camVideo'); if (!v.videoWidth) return;
+/* ---- barcode engines: the phone's own detector when it reads Code 128, otherwise ZXing ---- */
+async function pickEngine(){
+  if ('BarcodeDetector' in window) {
     try {
-      const codes = await detector.detect(v);
-      const c = codes.find(x => x.rawValue && x.rawValue.trim().length >= 6);
-      if (c) {
-        const val = c.rawValue.trim().toUpperCase();
-        if (navigator.vibrate) navigator.vibrate(60);
-        closeCam();
-        const el = $(scanTarget); el.value = val; el.dispatchEvent(new Event('change'));
-        toast('Scanned ' + val);
-        if (scanTarget === 'loadUnit') loadRecord(val);
-        else if (scanTarget === 'box' && !$('unit').value) setTimeout(() => openCam('scan', 'unit'), 400);
-      }
+      const have = await BarcodeDetector.getSupportedFormats();
+      const f = ['code_128', 'code_39', 'code_93'].filter(x => have.includes(x));
+      if (f.length) { detector = new BarcodeDetector({ formats: f }); return 'native'; }
     } catch (e) {}
-  }, 250);
+  }
+  await loadZxing();
+  return 'zxing';
+}
+let zxPromise = null;
+function loadZxing(){
+  if (window.ZXing) return Promise.resolve();
+  if (!zxPromise) zxPromise = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = ZXING_URL; s.async = true;
+    s.onload = () => window.ZXing ? res() : rej(new Error('Scanner did not load'));
+    s.onerror = () => { zxPromise = null; rej(new Error('Scanner did not load')); };
+    document.head.appendChild(s);
+  });
+  return zxPromise;
+}
+let zxReader = null, zxCanvas = null, zxTurn = 0;
+function zxDecode(v){
+  if (!zxReader) {
+    const hints = new Map();
+    hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.CODE_93]);
+    hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+    zxReader = new ZXing.MultiFormatReader(); zxReader.setHints(hints);
+    zxCanvas = document.createElement('canvas');
+  }
+  const vw = v.videoWidth || v.naturalWidth, vh = v.videoHeight || v.naturalHeight;
+  // Take turns: the aim box, the whole frame, and the whole frame turned 90° (for labels printed sideways).
+  const mode = zxTurn++ % 3;
+  const cw = mode === 0 ? vw * 0.84 : vw, ch = mode === 0 ? vh * 0.62 : vh;
+  const sx = (vw - cw) / 2, sy = (vh - ch) / 2;
+  const sc = Math.min(1, 1400 / Math.max(cw, ch));
+  const dw = Math.round(cw * sc), dh = Math.round(ch * sc);
+  const rot = mode === 2;
+  zxCanvas.width = rot ? dh : dw; zxCanvas.height = rot ? dw : dh;
+  const ctx = zxCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (rot) { ctx.translate(dh, 0); ctx.rotate(Math.PI / 2); }
+  ctx.drawImage(v, sx, sy, cw, ch, 0, 0, dw, dh);
+  try {
+    const src = new ZXing.HTMLCanvasElementLuminanceSource(zxCanvas);
+    return zxReader.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src))).getText();
+  } catch (e) { return ''; }
+}
+
+async function startScan(){
+  lastRead = ''; readCount = 0; scanDone = false;
+  setScanMsg('Fit the SN barcode inside the box — straight or sideways. Turn on the torch if it is dark.');
+  try { scanEngine = await pickEngine(); }
+  catch (e) { closeCam(); toast('The barcode scanner could not load. Check the internet, or type the serial number.', 4000); return; }
+  clearInterval(scanTimer);
+  scanTimer = setInterval(scanTick, scanEngine === 'native' ? 120 : 200);
+}
+async function scanTick(){
+  if (scanBusy || scanDone) return;
+  const v = $('camVideo'); if (!v.videoWidth) return;
+  scanBusy = true;
+  try {
+    let vals = [];
+    if (scanEngine === 'native') vals = (await detector.detect(v)).map(c => c.rawValue);
+    else { const t = zxDecode(v); if (t) vals = [t]; }
+    handleReads(vals);
+  } catch (e) {} finally { scanBusy = false; }
+}
+function handleReads(raw){
+  const vals = raw.map(cleanCode).filter(Boolean);
+  if (!vals.length) return;
+  const good = vals.filter(looksLikeSerial);
+  if (!good.length) { setScanMsg('Read ' + vals[0] + ' — that is not the serial number. Point at the barcode marked SN.'); return; }
+  const val = good[0], now = Date.now();
+  // The same value must be read twice in a row before it is accepted, so a misread never gets in.
+  if (val === lastRead && now - lastReadAt < 3000) readCount++; else { lastRead = val; readCount = 1; }
+  lastReadAt = now;
+  if (readCount < 2) { setScanMsg('Reading ' + val + ' … hold steady'); return; }
+  scanDone = true;
+  $('camAim').classList.add('ok');
+  setScanMsg('✓ ' + val);
+  if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+  setTimeout(() => {
+    closeCam();
+    const el = $(scanTarget); el.value = val; el.dispatchEvent(new Event('change'));
+    toast('Scanned ' + val);
+    if (scanTarget === 'loadUnit') loadRecord(val);
+    else if (scanTarget === 'box' && !$('unit').value) setTimeout(() => openCam('scan', 'unit'), 350);
+  }, 350);
 }
 document.querySelectorAll('[data-scan]').forEach(b => {
-  if (!hasBarcode || !hasLiveCam) { b.classList.add('hidden'); return; }
+  if (!hasLiveCam) { b.classList.add('hidden'); return; }
   b.addEventListener('click', () => openCam('scan', b.dataset.scan));
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden && !$('cam').classList.contains('hidden')) closeCam(); });
