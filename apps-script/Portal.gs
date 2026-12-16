@@ -11,6 +11,7 @@ const PORTAL = {
   FOLDER_KEY: 'PORTAL_PHOTO_FOLDER',
   FOLDER_NAME: 'QC Inspection Photos',
   PHOTOS_HEADER: 'Photos',
+  IMG_HEADERS: ['Photo 1', 'Photo 2', 'Photo 3'],
   TOKEN_TTL: 21600,          // 6 h session
   MAX_FAILS: 5,              // wrong passwords before a 15-minute lock
   BOOTSTRAP_ADMIN: 'saikrishna'  // first login with this ID (only while no users exist) becomes admin
@@ -234,6 +235,65 @@ function portalPhotosCol_(sh, create) {
   return lastCol + 1;
 }
 
+/** Column number of a header in row 1; adds it after the last column (styled, no old validation) if missing. */
+function portalHeaderCol_(sh, name, create, width) {
+  const lastCol = sh.getLastColumn();
+  const head = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
+  const i = head.indexOf(name);
+  if (i > -1) return i + 1;
+  if (!create) return 0;
+  const c = lastCol + 1;
+  if (c > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), c - sh.getMaxColumns());
+  sh.getRange(1, c).setValue(name).setFontWeight('bold').setBackground('#1b2530').setFontColor('#ffffff')
+    .setWrap(true).setVerticalAlignment('middle').setHorizontalAlignment('center');
+  sh.getRange(2, c, Math.max(1, sh.getMaxRows() - 1), 1).clearDataValidations();
+  sh.setColumnWidth(c, width || 160);
+  return c;
+}
+
+/** Small preview of a portal photo as a data URL (the thumbnail saved next to it). */
+function portalThumbDataUrl_(id) {
+  const f = DriveApp.getFileById(id);
+  let src = f;
+  try { const m = JSON.parse(f.getDescription() || '{}'); if (m.thumb) src = DriveApp.getFileById(m.thumb); } catch (e) {}
+  const b = src.getBlob();
+  return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
+}
+
+/** Writes the photo links, and up to 3 photos as pictures inside the "Photo 1–3" cells. */
+function portalWritePhotos_(sh, row, ids) {
+  const pCol = portalPhotosCol_(sh, ids.length > 0);
+  if (!pCol) return;
+  const cell = sh.getRange(row, pCol);
+  cell.clearDataValidations();
+  cell.setValue(ids.map(portalPhotoUrl_).join('\n')).setWrap(true);
+  let shown = 0;
+  PORTAL.IMG_HEADERS.forEach((h, i) => {
+    const c = portalHeaderCol_(sh, h, ids.length > 0, 130);
+    if (!c) return;
+    const r = sh.getRange(row, c);
+    r.clearDataValidations();
+    if (!ids[i]) { r.clearContent(); return; }
+    try {
+      const img = SpreadsheetApp.newCellImage().setSourceUrl(portalThumbDataUrl_(ids[i]))
+        .setAltTextTitle('Photo ' + (i + 1)).setAltTextDescription(portalPhotoUrl_(ids[i])).build();
+      r.setValue(img);
+      shown++;
+    } catch (e) {
+      r.setValue('Photo ' + (i + 1) + ' (see link)');
+    }
+  });
+  if (shown) sh.setRowHeight(row, 96);
+}
+
+/** Thin borders round every cell of a data row, so new rows match the rest of the sheet. */
+function portalFormatRow_(sh, row) {
+  const w = sh.getLastColumn();
+  sh.getRange(row, 1, 1, w)
+    .setBorder(true, true, true, true, true, true, '#8c97a3', SpreadsheetApp.BorderStyle.SOLID)
+    .setVerticalAlignment('middle');
+}
+
 function portalPhotoIdsFromCell_(v) {
   const ids = [];
   String(v || '').split(/\s+/).forEach(s => {
@@ -333,12 +393,8 @@ function portalSave_(user, d, isUpdate) {
       row = sh.getLastRow();
     }
     const ids = (d.photos || []).filter(x => /^[A-Za-z0-9_-]{20,}$/.test(x));
-    const pCol = portalPhotosCol_(sh, ids.length > 0);
-    if (pCol) {
-      const cell = sh.getRange(row, pCol);
-      cell.clearDataValidations();
-      cell.setValue(ids.map(portalPhotoUrl_).join('\n')).setWrap(true);
-    }
+    portalWritePhotos_(sh, row, ids);
+    portalFormatRow_(sh, row);
     SpreadsheetApp.flush(); // surface any write error here, as a readable message
     return { ok: true, row: row, match: r.match, conclusion: r.conclusion, model: model };
   } finally {
