@@ -336,8 +336,10 @@ function portalSave_(user, d, isUpdate) {
     const pCol = portalPhotosCol_(sh, ids.length > 0);
     if (pCol) {
       const cell = sh.getRange(row, pCol);
+      cell.clearDataValidations();
       cell.setValue(ids.map(portalPhotoUrl_).join('\n')).setWrap(true);
     }
+    SpreadsheetApp.flush(); // surface any write error here, as a readable message
     return { ok: true, row: row, match: r.match, conclusion: r.conclusion, model: model };
   } finally {
     lock.releaseLock();
