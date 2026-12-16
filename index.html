@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d3b66">
+<title>QC Inspection Portal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --navy:#0d3b66; --navy2:#145a93; --ink:#1b2530; --muted:#5f6b78; --line:#dde3ea; --bg:#eef2f6; --card:#fff;
+  --ok:#1e7b47; --ok-bg:#e3f4ea; --ng:#c62828; --ng-bg:#fde7e7; --na:#6b7785; --na-bg:#eceff2; --warn:#b26a00; --warn-bg:#fff3dc;
+  --r:12px; --sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+header.top{position:sticky;top:0;z-index:20;background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header.top h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .who{font-size:13px;opacity:.9;text-align:right;line-height:1.2}
+header.top .who b{display:block;font-size:14px}
+.iconbtn{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;min-width:40px;min-height:40px}
+.iconbtn:hover{background:rgba(255,255,255,.24)}
+nav.tabs{position:sticky;top:60px;z-index:15;display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 8px;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:12px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button.on{color:var(--navy);border-bottom-color:var(--navy)}
+nav.tabs .cnt{background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px}
+main{max-width:1240px;margin:0 auto;padding:14px 12px 120px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#334;margin:0 0 10px;font-weight:700}
+.grid{display:grid;gap:12px}
+@media(min-width:900px){.grid.two{grid-template-columns:380px 1fr;align-items:start}.stickycol{position:sticky;top:120px}}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+input[type=text],input[type=password],select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;min-height:44px}
+input:focus,select:focus,textarea:focus{border-color:var(--navy2);box-shadow:0 0 0 3px rgba(20,90,147,.15)}
+input[readonly]{background:#f3f5f8;font-weight:700}
+textarea{min-height:70px;resize:vertical}
+.row2{display:flex;gap:8px;align-items:center}.row2>input{flex:1}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--navy);color:#fff}.btn.primary:hover{background:#0b3257}
+.btn.ghost{background:#eef3f8;color:var(--navy)}.btn.ghost:hover{background:#e2ebf4}
+.btn.danger{background:var(--ng-bg);color:var(--ng)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.block{width:100%}
+.scan{background:#eef3f8;border:0;border-radius:10px;min-width:46px;min-height:44px;cursor:pointer;color:var(--navy);font-weight:700}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.b-ok{background:var(--ok-bg);color:var(--ok)}.b-ng{background:var(--ng-bg);color:var(--ng)}.b-warn{background:var(--warn-bg);color:var(--warn)}.b-na{background:var(--na-bg);color:var(--na)}.b-blue{background:#e5effa;color:var(--navy)}
+.note{font-size:12.5px;color:var(--muted);margin-top:6px}
+.note.err{color:var(--ng)}
+.seg{display:inline-flex;gap:6px;flex-wrap:nowrap}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-width:52px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#56606b;cursor:pointer;background:#fff;user-select:none}
+.seg input:checked+label.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg input:checked+label.ng{background:var(--ng);border-color:var(--ng);color:#fff}
+.seg input:checked+label.na,.seg input:checked+label.open{background:var(--na);border-color:var(--na);color:#fff}
+.seg input:checked+label.yes{background:var(--ng);border-color:var(--ng);color:#fff}
+.seg input:checked+label.no{background:var(--ok);border-color:var(--ok);color:#fff}
+.chk{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #f0f2f5}
+.chk:first-of-type{border-top:0}
+.chk span{flex:1;min-width:0}
+fieldset{border:0;margin:0 0 12px;padding:0}
+.grp{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.grp h2{margin:0}
+.allok{font-size:12px;padding:6px 10px;min-height:32px}
+.checks{display:grid;gap:12px}
+@media(min-width:1100px){.checks{grid-template-columns:1fr 1fr}}
+.vocbox{background:var(--warn-bg);border:1px solid #f3d9a8;border-radius:10px;padding:10px 12px;font-weight:600;min-height:44px}
+.vocpick{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:6px;cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#dfe5ec;border:1px solid var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-weight:700;cursor:pointer}
+.ph .st{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:3px 6px;background:rgba(0,0,0,.55);color:#fff}
+.ph.fail{outline:2px solid var(--ng)}
+.ph a{position:absolute;inset:0}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.savebar .in{max-width:1240px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.savebar .msg{flex:1;font-size:13px;min-width:0}
+.savebar .btn{min-width:180px}
+.result{border-radius:10px;padding:12px;background:var(--ok-bg);color:#14532d;margin-bottom:12px}
+.list .it{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-top:1px solid #eef1f4;cursor:pointer}
+.list .it:first-child{border-top:0}
+.list .it:hover{background:#f7f9fb}
+.it .sn{font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.it .meta{font-size:12.5px;color:var(--muted)}
+.it .r{margin-left:auto;text-align:right;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kpi{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:12px}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(30,123,71,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,123,71,.55)}70%{box-shadow:0 0 0 8px rgba(30,123,71,0)}100%{box-shadow:0 0 0 0 rgba(30,123,71,0)}}
+.mode{display:flex;gap:8px}
+.mode button{flex:1}
+.mode .on{background:var(--navy);color:#fff}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{text-align:left;padding:9px 8px;border-top:1px solid #eef1f4}
+table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:0}
+/* login */
+.loginwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#0d3b66,#145a93 55%,#eef2f6 55%)}
+.login{width:100%;max-width:380px;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:26px 22px}
+.login h1{margin:0 0 2px;font-size:22px;color:var(--navy)}
+.login p{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+/* modal + camera */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,20,30,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+.modal .box{background:#fff;border-radius:16px;width:100%;max-width:440px;padding:18px;max-height:92vh;overflow:auto}
+.modal .box h3{margin:0 0 6px}
+.cam{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
+.cam video{flex:1;width:100%;height:100%;object-fit:contain;background:#000;min-height:0}
+.cam .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;padding-bottom:max(14px,env(safe-area-inset-bottom));background:#000}
+.cam .shutter{width:72px;height:72px;border-radius:50%;border:5px solid #fff;background:#fff;box-shadow:inset 0 0 0 3px #000;cursor:pointer}
+.cam .shutter:active{transform:scale(.94)}
+.cam .side{min-width:96px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer}
+.cam .topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;background:linear-gradient(#000a,#0000)}
+.cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.cam .strip{position:absolute;left:12px;bottom:112px;display:flex;gap:6px}
+.cam .strip img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:2px solid #fff}
+.cam .aim{position:absolute;left:12%;right:12%;top:38%;height:24%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:70;background:#1b2530;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.small{font-size:12.5px}
+.muted{color:var(--muted)}
+@media(max-width:560px){
+  header.top h1{font-size:15px}
+  .chk{flex-wrap:wrap}.chk span{flex-basis:100%}.chk .seg{width:100%}.chk .seg label{flex:1}
+  .savebar .btn{min-width:0;flex:1}
+  .savebar .msg{display:none}
+  .savebar .msg.show{display:block;position:absolute;bottom:100%;left:0;right:0;background:#fff;padding:8px 12px;border-top:1px solid var(--line)}
+  nav.tabs{top:56px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginView" class="loginwrap hidden">
+  <form class="login" id="loginForm" autocomplete="on">
+    <h1>QC Inspection</h1>
+    <p>Lumio returned-unit QC portal. Sign in with your login ID.</p>
+    <label class="f" for="lid">Login ID</label>
+    <input type="text" id="lid" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label class="f" for="lpw">Password</label>
+    <input type="password" id="lpw" autocomplete="current-password" required>
+    <div id="loginErr" class="note err"></div>
+    <button class="btn primary block" id="loginBtn" style="margin-top:14px" type="submit">Sign in</button>
+    <div class="note" style="margin-top:12px">Forgot your password? Ask your admin to reset it.</div>
+  </form>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="appView" class="hidden">
+  <header class="top">
+    <h1>QC Inspection Portal</h1>
+    <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
+    <button class="iconbtn" id="menuBtn" title="Menu" aria-label="Menu">☰</button>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button data-tab="inspect" class="on">Inspection</button>
+    <button data-tab="feed">Live feed</button>
+    <button data-tab="open">Open <span class="cnt" id="openCnt">0</span></button>
+    <button data-tab="users" id="usersTab" class="hidden">Login IDs</button>
+  </nav>
+
+  <main>
+    <!-- ======== INSPECTION ======== -->
+    <section id="tab-inspect">
+      <div id="result" class="result hidden"></div>
+      <div class="grid two">
+        <div class="stickycol">
+          <div class="card">
+            <h2>Mode</h2>
+            <div class="mode">
+              <button class="btn ghost on" id="mNew" type="button">New inspection</button>
+              <button class="btn ghost" id="mEdit" type="button">Edit existing</button>
+            </div>
+            <div id="loadBox" class="hidden" style="margin-top:10px">
+              <label class="f" for="loadUnit">Unit serial number to edit</label>
+              <div class="row2">
+                <input type="text" id="loadUnit" inputmode="text" autocapitalize="characters">
+                <button class="scan" type="button" data-scan="loadUnit" title="Scan barcode">▦</button>
+                <button class="btn primary" id="loadBtn" type="button">Load</button>
+              </div>
+              <div id="loadMsg" class="note"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Unit details</h2>
+            <label class="f">Inspector</label>
+            <input type="text" id="insp" readonly>
+            <label class="f" for="batch">Batch details</label>
+            <input type="text" id="batch">
+            <label class="f" for="box">Gift box serial number</label>
+            <div class="row2">
+              <input type="text" id="box" autocapitalize="characters" autocomplete="off" spellcheck="false">
+              <button class="scan" type="button" data-scan="box" title="Scan barcode">▦</button>
+            </div>
+            <label class="f" for="unit">Unit serial number</label>
+            <div class="row2">
+              <input type="text" id="unit" autocapitalize="characters" autocomplete="off" spellcheck="false">
+              <button class="scan" type="button" data-scan="unit" title="Scan barcode">▦</button>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap" id="badges"></div>
+            <label class="f">Model number (from unit serial)</label>
+            <input type="text" id="model" readonly placeholder="Auto from unit serial number">
+          </div>
+
+          <div class="card">
+            <h2>Customer complaint (VOC)</h2>
+            <div class="vocbox" id="voc">Scan the unit serial number</div>
+            <div id="vocPicks"></div>
+            <div id="vocNote" class="note"></div>
+          </div>
+
+          <div class="card">
+            <h2>Photos</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn primary" id="camBtn" type="button">📷 Take photo</button>
+              <button class="btn ghost" id="galBtn" type="button">Add from gallery</button>
+            </div>
+            <input type="file" id="fileIn" accept="image/*" multiple class="hidden">
+            <input type="file" id="capIn" accept="image/*" capture="environment" class="hidden">
+            <div class="note">Photos upload straight away and are linked to this unit when you save.</div>
+            <div class="photos" id="photos"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="checks" id="checks"></div>
+          <div class="card">
+            <h2>VOC verification and conclusion</h2>
+            <div class="chk"><span>Is the VOC reproduced?</span>
+              <div class="seg" id="reproSeg">
+                <input type="radio" name="repro" id="rY" value="Yes"><label class="yes" for="rY">Yes</label>
+                <input type="radio" name="repro" id="rN" value="No"><label class="no" for="rN">No</label>
+                <input type="radio" name="repro" id="rO" value="Open"><label class="open" for="rO">Open</label>
+              </div>
+            </div>
+            <label class="f" for="defect">Actual defect</label>
+            <select id="defect"><option value="">Select defect…</option></select>
+            <div id="defNote" class="note"></div>
+            <label class="f" for="status">Case status</label>
+            <select id="status"><option>Open</option><option>Closed</option></select>
+            <label class="f" for="rem">Remarks</label>
+            <textarea id="rem"></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== LIVE FEED ======== -->
+    <section id="tab-feed" class="hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="live"><span class="dot"></span><span id="feedTime">Live</span></div>
+        <button class="btn ghost" id="feedRefresh" type="button">Refresh</button>
+      </div>
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><b id="kT">–</b><span>Inspected today</span></div>
+        <div class="kpi"><b id="kO">–</b><span>Open today</span></div>
+        <div class="kpi"><b id="kC">–</b><span>Closed today</span></div>
+      </div>
+      <div class="card"><h2>Latest inspections</h2><div class="list" id="feedList"></div></div>
+      <div class="note" id="feedTotals"></div>
+    </section>
+
+    <!-- ======== OPEN ======== -->
+    <section id="tab-open" class="hidden">
+      <div class="card"><h2>Open inspections — tap one to edit</h2><div class="list" id="openList"></div></div>
+    </section>
+
+    <!-- ======== USERS ======== -->
+    <section id="tab-users" class="hidden">
+      <div class="grid two">
+        <div class="card">
+          <h2 id="uFormTitle">Add login ID</h2>
+          <label class="f" for="uId">Login ID</label>
+          <input type="text" id="uId" autocapitalize="none" spellcheck="false" placeholder="e.g. ramakrishna">
+          <label class="f" for="uName">Name (shown as inspector)</label>
+          <input type="text" id="uName">
+          <label class="f" for="uRole">Role</label>
+          <select id="uRole"><option value="inspector">Inspector</option><option value="admin">Admin</option></select>
+          <label class="f" for="uActive">Status</label>
+          <select id="uActive"><option value="1">Active</option><option value="0">Disabled</option></select>
+          <label class="f" for="uPw">Password <span class="muted" id="uPwHint">(required)</span></label>
+          <div class="row2"><input type="text" id="uPw" autocomplete="off" spellcheck="false"><button class="btn ghost" id="uGen" type="button">Generate</button></div>
+          <div class="note">The person is asked to change this password the first time they sign in.</div>
+          <div id="uErr" class="note err"></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn primary" id="uSave" type="button">Save login ID</button>
+            <button class="btn ghost" id="uNew" type="button">Clear</button>
+          </div>
+        </div>
+        <div class="card"><h2>Login IDs</h2><div style="overflow-x:auto"><table class="t" id="uTable"></table></div></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="savebar" id="saveBar">
+    <div class="in">
+      <div class="msg" id="err"></div>
+      <button class="btn ghost" id="resetBtn" type="button">Clear</button>
+      <button class="btn primary" id="saveBtn" type="button">Save inspection</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MENU / PASSWORD MODALS ============ -->
+<div class="modal hidden" id="menuModal">
+  <div class="box">
+    <h3 id="menuName"></h3>
+    <div class="note" id="menuInfo" style="margin-bottom:12px"></div>
+    <button class="btn ghost block" id="pwOpen" type="button" style="margin-bottom:8px">Change password</button>
+    <button class="btn danger block" id="logoutBtn" type="button" style="margin-bottom:8px">Sign out</button>
+    <button class="btn ghost block" data-close type="button">Close</button>
+  </div>
+</div>
+<div class="modal hidden" id="pwModal">
+  <div class="box">
+    <h3 id="pwTitle">Change password</h3>
+    <div class="note" id="pwInfo"></div>
+    <label class="f" for="pwOld">Current password</label>
+    <input type="password" id="pwOld" autocomplete="current-password">
+    <label class="f" for="pwNew">New password (min 6 characters)</label>
+    <input type="password" id="pwNew" autocomplete="new-password">
+    <label class="f" for="pwNew2">Repeat new password</label>
+    <input type="password" id="pwNew2" autocomplete="new-password">
+    <div id="pwErr" class="note err"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn primary" id="pwSave" type="button">Change password</button>
+      <button class="btn ghost" id="pwCancel" data-close type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CAMERA ============ -->
+<div class="cam hidden" id="cam">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="aim hidden" id="camAim"></div>
+  <div class="flash" id="camFlash"></div>
+  <div class="topbar"><b id="camTitle">Take photo</b><span id="camInfo" class="small"></span></div>
+  <div class="strip" id="camStrip"></div>
+  <div class="bar">
+    <button class="side" id="camFlip" type="button">⟲ Flip</button>
+    <button class="shutter" id="camShot" type="button" aria-label="Take photo"></button>
+    <button class="side" id="camDone" type="button">Done</button>
+  </div>
+</div>
+
+<script>
+/* ===================== CONFIG ===================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwc98ZMYiBcYx0vYX2IdFv7pBYr1rhUQADNGyh3zmkgBzdlMjqePthvJ3tcc9Ap4vJPjg/exec';
+const FEED_EVERY_MS = 15000;     // live feed refresh
+const PHOTO_MAX = 1600;          // longest side of stored photo (px)
+const THUMB_MAX = 320;
+
+/* ===================== HELPERS ===================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+let token = store.get('qc_token') || '';
+let me = null, CFG = null, CHECKS = [];
+let loadedRow = 0, loadedUnit = '', vocResolved = true, feedTimer = null, busySave = false;
+let photos = [];   // {key, id, thumb, status:'uploading'|'done'|'failed', file}
+
+function toast(msg, ms){
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms || 2600);
+}
+
+async function api(action, data){
+  const body = JSON.stringify(Object.assign({ action: action, token: token }, data || {}));
+  let res;
+  try {
+    res = await fetch(API_URL, { method: 'POST', body: body, redirect: 'follow' });
+  } catch (e) {
+    throw new Error('No connection to the server. Check the internet and try again.');
+  }
+  let j;
+  try { j = await res.json(); } catch (e) { throw new Error('Server sent an unexpected reply (HTTP ' + res.status + ').'); }
+  if (!j.ok) {
+    if (j.code === 'AUTH') { signOut(true); }
+    throw new Error(j.error || 'Server error');
+  }
+  return j;
+}
+
+/* ===================== LOGIN ===================== */
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('loginErr').textContent = '';
+  const btn = $('loginBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…';
+  try {
+    const r = await api('login', { userId: $('lid').value.trim(), password: $('lpw').value });
+    token = r.token; store.set('qc_token', token); store.set('qc_lid', $('lid').value.trim());
+    $('lpw').value = '';
+    await startApp(r.user);
+    if (r.mustChange) openPw(true);
+  } catch (err) {
+    $('loginErr').textContent = err.message;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Sign in';
+  }
+});
+
+function showLogin(){
+  $('appView').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  $('lid').value = store.get('qc_lid') || '';
+  ($('lid').value ? $('lpw') : $('lid')).focus();
+}
+
+function signOut(expired){
+  if (token && !expired) api('logout').catch(() => {});
+  token = ''; store.del('qc_token'); me = null;
+  clearInterval(feedTimer);
+  closeModals();
+  showLogin();
+  if (expired) $('loginErr').textContent = 'Your session ended. Please sign in again.';
+}
+
+async function startApp(user){
+  me = user;
+  $('loginView').classList.add('hidden');
+  $('appView').classList.remove('hidden');
+  $('whoName').textContent = me.name;
+  $('whoRole').textContent = me.role === 'admin' ? 'Admin' : 'Inspector';
+  $('usersTab').classList.toggle('hidden', me.role !== 'admin');
+  $('insp').value = me.name;
+  if (!CFG) {
+    const c = await api('config');
+    CFG = c; CHECKS = c.checks;
+    buildChecks();
+    $('defect').innerHTML = '<option value="">Select defect…</option>' + c.defects.map(d => '<option>' + esc(d) + '</option>').join('');
+    $('defNote').textContent = c.defectNote || '';
+  }
+  resetForm(true);
+  refreshOpen();
+  refreshFeed();
+  clearInterval(feedTimer);
+  feedTimer = setInterval(() => { if (!document.hidden) { refreshFeed(); refreshOpen(); } }, FEED_EVERY_MS);
+}
+
+/* ===================== TABS / MENU ===================== */
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]'); if (!b) return;
+  showTab(b.dataset.tab);
+});
+function showTab(name){
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  ['inspect','feed','open','users'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name));
+  $('saveBar').classList.toggle('hidden', name !== 'inspect');
+  if (name === 'feed') refreshFeed();
+  if (name === 'open') refreshOpen();
+  if (name === 'users') loadUsers();
+  window.scrollTo(0, 0);
+}
+$('menuBtn').addEventListener('click', () => {
+  $('menuName').textContent = me.name;
+  $('menuInfo').textContent = 'Login ID: ' + me.id + ' · ' + (me.role === 'admin' ? 'Admin' : 'Inspector');
+  $('menuModal').classList.remove('hidden');
+});
+$('logoutBtn').addEventListener('click', () => signOut(false));
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && !m.dataset.locked) closeModals(); }));
+function closeModals(){ document.querySelectorAll('.modal').forEach(m => { if (!m.dataset.locked) m.classList.add('hidden'); }); }
+
+/* ===================== PASSWORD ===================== */
+$('pwOpen').addEventListener('click', () => { closeModals(); openPw(false); });
+function openPw(forced){
+  const m = $('pwModal');
+  ['pwOld','pwNew','pwNew2'].forEach(i => $(i).value = '');
+  $('pwErr').textContent = '';
+  $('pwTitle').textContent = forced ? 'Set your own password' : 'Change password';
+  $('pwInfo').textContent = forced ? 'This is your first sign-in. Choose a new password that only you know.' : '';
+  $('pwCancel').classList.toggle('hidden', forced);
+  if (forced) m.dataset.locked = '1'; else delete m.dataset.locked;
+  m.classList.remove('hidden');
+  $('pwOld').focus();
+}
+$('pwSave').addEventListener('click', async () => {
+  $('pwErr').textContent = '';
+  if ($('pwNew').value !== $('pwNew2').value) { $('pwErr').textContent = 'The new passwords do not match.'; return; }
+  const b = $('pwSave'); b.disabled = true;
+  try {
+    await api('changePassword', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value });
+    delete $('pwModal').dataset.locked; closeModals(); toast('Password changed.');
+  } catch (e) { $('pwErr').textContent = e.message; }
+  finally { b.disabled = false; }
+});
+
+/* ===================== CHECKLIST ===================== */
+function buildChecks(){
+  const groups = [];
+  CHECKS.forEach((c, i) => {
+    let g = groups.find(x => x.name === c[1]);
+    if (!g) { g = { name: c[1], items: [] }; groups.push(g); }
+    g.items.push({ label: c[0], i: i });
+  });
+  $('checks').innerHTML = groups.map((g, gi) =>
+    '<div class="card"><div class="grp"><h2>' + esc(g.name) + '</h2><button type="button" class="btn ghost allok" data-allok="' + gi + '">All OK</button></div>' +
+    g.items.map(it => '<div class="chk" data-g="' + gi + '"><span>' + esc(it.label) + '</span><div class="seg">' +
+      ['OK','NG','N/A'].map(v => { const k = v === 'N/A' ? 'na' : v.toLowerCase();
+        return '<input type="radio" name="c' + it.i + '" id="c' + it.i + k + '" value="' + v + '"><label class="' + k + '" for="c' + it.i + k + '">' + v + '</label>'; }).join('') +
+      '</div></div>').join('') + '</div>').join('');
+  $('checks').addEventListener('click', e => {
+    const b = e.target.closest('[data-allok]'); if (!b) return;
+    document.querySelectorAll('.chk[data-g="' + b.dataset.allok + '"] input[value="OK"]').forEach(r => r.checked = true);
+  });
+}
+
+/* ===================== SERIALS / MODEL / VOC ===================== */
+function badges(){
+  const b = $('box').value.trim().toUpperCase(), u = $('unit').value.trim().toUpperCase();
+  let h = '';
+  if (b && u) h += b === u ? '<span class="badge b-ok">SN match</span>' : '<span class="badge b-ng">SN mismatch</span>';
+  if (loadedRow) h += '<span class="badge b-blue">Editing row ' + loadedRow + '</span>';
+  $('badges').innerHTML = h;
+}
+let modelSeq = 0;
+async function updateModel(){
+  const u = $('unit').value.trim();
+  $('model').value = '';
+  if (!u) return;
+  const seq = ++modelSeq;
+  try {
+    const r = await api('model', { unit: u });
+    if (seq === modelSeq) {
+      $('model').value = r.model || '';
+      if (!r.model) $('model').placeholder = 'Unknown serial — check the scan';
+    }
+  } catch (e) {}
+}
+let vocSeq = 0;
+async function loadVoc(){
+  const u = $('unit').value.trim(), b = $('box').value.trim();
+  $('vocPicks').innerHTML = ''; $('vocNote').textContent = '';
+  if (!u && !b) { $('voc').textContent = 'Scan the unit serial number'; vocResolved = true; return; }
+  const seq = ++vocSeq;
+  $('voc').innerHTML = '<span class="spin"></span> Looking up VOC…'; vocResolved = false;
+  try {
+    const r = await api('voc', { unit: u, box: b });
+    if (seq !== vocSeq) return;
+    $('vocNote').textContent = r.note || '';
+    if (!r.options.length) { $('voc').textContent = 'Open'; vocResolved = true; return; }
+    if (r.options.length === 1) { $('voc').textContent = r.options[0].text; vocResolved = true; return; }
+    $('voc').textContent = r.options.length + ' VOC entries found — pick one:';
+    $('vocPicks').innerHTML = r.options.map((o, i) => '<button type="button" class="vocpick" data-i="' + i + '">' + esc(o.text) + ' <span class="muted small">(row ' + o.row + ')</span></button>').join('');
+    $('vocPicks').onclick = e => { const p = e.target.closest('.vocpick'); if (!p) return; $('voc').textContent = r.options[p.dataset.i].text; $('vocPicks').innerHTML = ''; vocResolved = true; };
+  } catch (e) {
+    if (seq !== vocSeq) return;
+    $('voc').textContent = 'Open'; $('vocNote').textContent = 'VOC lookup failed: ' + e.message; vocResolved = true;
+  }
+}
+['box','unit'].forEach(id => {
+  $(id).addEventListener('change', () => { $(id).value = $(id).value.trim().toUpperCase(); badges(); if (id === 'unit') updateModel(); loadVoc(); });
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).dispatchEvent(new Event('change')); if (id === 'box') $('unit').focus(); else $(id).blur(); } });
+});
+
+/* ===================== MODE / LOAD ===================== */
+function setMode(edit){
+  $('mNew').classList.toggle('on', !edit); $('mEdit').classList.toggle('on', edit);
+  $('loadBox').classList.toggle('hidden', !edit);
+  if (!edit) resetForm(true);
+  else { $('loadUnit').focus(); }
+}
+$('mNew').addEventListener('click', () => setMode(false));
+$('mEdit').addEventListener('click', () => setMode(true));
+$('loadBtn').addEventListener('click', () => loadRecord($('loadUnit').value));
+$('loadUnit').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadRecord($('loadUnit').value); } });
+
+async function loadRecord(u){
+  u = String(u || '').trim().toUpperCase();
+  if (!u) { $('loadMsg').textContent = 'Enter a unit serial number.'; return; }
+  showTab('inspect'); setModeUi(true);
+  $('loadUnit').value = u; $('loadMsg').innerHTML = '<span class="spin"></span> Loading…';
+  try {
+    const r = await api('record', { unit: u });
+    if (!r.found) { $('loadMsg').textContent = 'No inspection found for ' + u + '.'; return; }
+    resetForm(false);
+    const d = r.data;
+    loadedRow = r.row; loadedUnit = String(d.unit).toUpperCase();
+    $('batch').value = d.batch || ''; $('box').value = d.box || ''; $('unit').value = d.unit || '';
+    $('model').value = d.model || '';
+    $('voc').textContent = d.voc || 'Open'; vocResolved = true;
+    (d.results || []).forEach((v, i) => { const k = v === 'N/A' ? 'na' : String(v).toLowerCase(); const el = $('c' + i + k); if (el) el.checked = true; });
+    const rp = { Yes: 'rY', No: 'rN', Open: 'rO' }[d.repro]; if (rp) $(rp).checked = true;
+    setSelect('defect', d.defect); $('status').value = d.status || 'Open'; $('rem').value = d.remarks || '';
+    $('loadMsg').textContent = 'Loaded row ' + r.row + (d.ts ? ' · inspected ' + d.ts : '') + ' by ' + (d.inspector || '?') + '. Change what you need and save.';
+    badges(); updateModel();
+    photos = (d.photos || []).map(id => ({ key: id, id: id, status: 'done', thumb: '' }));
+    renderPhotos(); loadThumbs(d.photos || []);
+  } catch (e) { $('loadMsg').textContent = 'Could not load: ' + e.message; }
+}
+function setModeUi(edit){ $('mNew').classList.toggle('on', !edit); $('mEdit').classList.toggle('on', edit); $('loadBox').classList.toggle('hidden', !edit); }
+function setSelect(id, val){
+  const s = $(id); if (!val) { s.selectedIndex = 0; return; }
+  if (![...s.options].some(o => o.value === val)) { const o = document.createElement('option'); o.textContent = val; s.appendChild(o); }
+  s.value = val;
+}
+
+/* ===================== RESET / SAVE ===================== */
+function resetForm(full){
+  loadedRow = 0; loadedUnit = ''; vocResolved = true;
+  ['box','unit','model','rem'].forEach(i => $(i).value = '');
+  $('model').placeholder = 'Auto from unit serial number';
+  $('batch').value = (CFG && CFG.defaultBatch) || 'Batch 3';
+  document.querySelectorAll('#checks input, #reproSeg input').forEach(r => r.checked = false);
+  $('defect').selectedIndex = 0; $('status').value = 'Open';
+  $('voc').textContent = 'Scan the unit serial number'; $('vocPicks').innerHTML = ''; $('vocNote').textContent = '';
+  $('err').textContent = ''; $('err').classList.remove('show');
+  photos = []; renderPhotos();
+  if (full) { $('loadUnit').value = ''; $('loadMsg').textContent = ''; setModeUi(false); }
+  badges();
+}
+$('resetBtn').addEventListener('click', () => { if (confirmLeave()) { resetForm(true); $('result').classList.add('hidden'); } });
+function confirmLeave(){
+  const dirty = $('unit').value || $('box').value || photos.length || document.querySelector('#checks input:checked');
+  return !dirty || window.confirm('Clear this form? Anything not saved will be lost.');
+}
+function showErr(m){ $('err').textContent = m; $('err').classList.toggle('show', !!m); if (m) toast(m, 3500); }
+
+$('saveBtn').addEventListener('click', async () => {
+  if (busySave) return;
+  showErr('');
+  const editMode = $('mEdit').classList.contains('on');
+  if (editMode && !loadedRow) return showErr('Load a record first (enter the unit serial number and tap Load).');
+  if (!$('box').value.trim() || !$('unit').value.trim()) return showErr('Scan both serial numbers.');
+  if (!$('model').value) { await updateModel(); if (!$('model').value) return showErr('Model could not be found from the unit serial number. Check the unit SN scan.'); }
+  if (!vocResolved) return showErr('Several VOC entries were found — pick one before saving.');
+  const results = [], missing = [];
+  CHECKS.forEach((c, i) => { const v = document.querySelector('input[name="c' + i + '"]:checked'); if (v) results.push(v.value); else missing.push(c[0]); });
+  if (missing.length) return showErr('Select OK, NG or N/A for: ' + missing.join(', '));
+  const repro = document.querySelector('input[name="repro"]:checked');
+  if (!repro) return showErr('Select whether the VOC is reproduced.');
+  if (!$('defect').value) return showErr('Pick the actual defect from the list.');
+  if (photos.some(p => p.status === 'uploading')) return showErr('Wait for the photos to finish uploading.');
+  if (photos.some(p => p.status === 'failed')) return showErr('A photo failed to upload. Tap it to retry, or remove it.');
+
+  const data = {
+    batch: $('batch').value.trim(), box: $('box').value.trim(), unit: $('unit').value.trim(), voc: $('voc').textContent,
+    results: results, repro: repro.value, defect: $('defect').value, remarks: $('rem').value, status: $('status').value,
+    photos: photos.filter(p => p.id).map(p => p.id)
+  };
+  if (editMode) { data.row = loadedRow; data.loadedUnit = loadedUnit; }
+  busySave = true;
+  const b = $('saveBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
+  try {
+    const r = await api(editMode ? 'update' : 'save', { data: data });
+    $('result').innerHTML = '<b>' + (editMode ? 'Updated row ' + r.row : 'Saved as row ' + r.row) + '.</b> ' + esc(data.unit) + ' · ' + esc(r.model) +
+      ' · Serial check: ' + esc(r.match) + (data.photos.length ? ' · ' + data.photos.length + ' photo(s)' : '') + '<br>' + esc(r.conclusion);
+    $('result').classList.remove('hidden');
+    resetForm(true);
+    refreshOpen(); refreshFeed();
+    window.scrollTo(0, 0);
+    toast('Saved ✓');
+    $('box').focus();
+  } catch (e) {
+    showErr('Save failed: ' + e.message);
+  } finally {
+    busySave = false; b.disabled = false; b.textContent = 'Save inspection';
+  }
+});
+
+/* ===================== PHOTOS ===================== */
+function renderPhotos(){
+  $('photos').innerHTML = photos.map(p =>
+    '<div class="ph' + (p.status === 'failed' ? ' fail' : '') + '" data-k="' + esc(p.key) + '">' +
+      (p.thumb ? '<img src="' + p.thumb + '" alt="">' : '') +
+      (p.id && p.status === 'done' ? '<a href="https://drive.google.com/file/d/' + esc(p.id) + '/view" target="_blank" rel="noopener" title="Open full photo"></a>' : '') +
+      '<button class="x" type="button" data-del="' + esc(p.key) + '" title="Remove">×</button>' +
+      (p.status === 'uploading' ? '<div class="st"><span class="spin"></span> Uploading</div>' : p.status === 'failed' ? '<div class="st" data-retry="' + esc(p.key) + '">Failed — tap to retry</div>' : '') +
+    '</div>').join('');
+}
+$('photos').addEventListener('click', async e => {
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    const p = photos.find(x => x.key === d.dataset.del); if (!p) return;
+    if (!confirm('Remove this photo?')) return;
+    photos = photos.filter(x => x !== p); renderPhotos();
+    // A photo taken in this session and not yet saved to a record is deleted from Drive too.
+    if (p.id && p.fresh) api('deletePhoto', { id: p.id }).catch(() => {});
+    return;
+  }
+  const r = e.target.closest('[data-retry]');
+  if (r) { const p = photos.find(x => x.key === r.dataset.retry); if (p) uploadPhoto(p); }
+});
+
+async function loadThumbs(ids){
+  if (!ids.length) return;
+  try {
+    const r = await api('photoThumbs', { ids: ids });
+    photos.forEach(p => { const t = r.thumbs[p.id]; if (t && t.data) p.thumb = t.data; });
+    renderPhotos();
+  } catch (e) {}
+}
+
+function readImage(blob){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read the image.')); };
+    img.src = url;
+  });
+}
+function toJpeg(src, max, q){
+  const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const ctx = c.getContext('2d'); ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+async function addPhotoFromSource(src){
+  if (!$('unit').value.trim()) { toast('Scan the unit serial number first, then take photos.', 3500); return; }
+  const p = { key: 'p' + Date.now() + Math.random().toString(36).slice(2, 6), status: 'uploading', fresh: true,
+    full: toJpeg(src, PHOTO_MAX, 0.82), thumb: toJpeg(src, THUMB_MAX, 0.7) };
+  photos.push(p); renderPhotos();
+  uploadPhoto(p);
+  return p;
+}
+const upQueue = []; let upBusy = false;
+function uploadPhoto(p){ p.status = 'uploading'; renderPhotos(); upQueue.push(p); pump(); }
+async function pump(){
+  if (upBusy) return; upBusy = true;
+  while (upQueue.length) {
+    const p = upQueue.shift();
+    if (!photos.includes(p)) continue;
+    try {
+      const r = await api('photo', { unit: $('unit').value.trim(), image: p.full, thumb: p.thumb });
+      p.id = r.id; p.status = 'done'; p.full = null;
+    } catch (e) { p.status = 'failed'; toast('Photo upload failed: ' + e.message, 3500); }
+    renderPhotos();
+  }
+  upBusy = false;
+}
+$('galBtn').addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', async e => { await handleFiles(e.target.files); e.target.value = ''; });
+$('capIn').addEventListener('change', async e => { await handleFiles(e.target.files); e.target.value = ''; });
+async function handleFiles(files){
+  for (const f of files) {
+    try { const img = await readImage(f); await addPhotoFromSource(img); } catch (err) { toast(err.message); }
+  }
+}
+
+/* ===================== CAMERA (live) + BARCODE ===================== */
+let camStream = null, camFacing = 'environment', camMode = 'photo', scanTarget = null, scanTimer = null, detector = null;
+const hasLiveCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+const hasBarcode = 'BarcodeDetector' in window;
+
+async function openCam(mode, target){
+  camMode = mode; scanTarget = target || null;
+  if (!hasLiveCam) { if (mode === 'photo') $('capIn').click(); else toast('Camera is not available in this browser.'); return; }
+  if (mode === 'photo' && !$('unit').value.trim()) { toast('Scan the unit serial number first, then take photos.', 3500); return; }
+  $('cam').classList.remove('hidden');
+  $('camTitle').textContent = mode === 'photo' ? 'Photo · ' + $('unit').value.trim() : 'Scan barcode';
+  $('camShot').classList.toggle('hidden', mode !== 'photo');
+  $('camAim').classList.toggle('hidden', mode !== 'scan');
+  $('camStrip').innerHTML = ''; $('camInfo').textContent = '';
+  await startStream();
+  if (mode === 'scan') startScan();
+}
+async function startStream(){
+  stopStream();
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: camFacing }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    $('camVideo').srcObject = camStream;
+    await $('camVideo').play().catch(() => {});
+  } catch (e) {
+    closeCam();
+    if (camMode === 'photo') { toast('Live camera blocked — opening the phone camera instead.', 3000); $('capIn').click(); }
+    else toast('Camera permission was refused. Type the serial number instead.', 3500);
+  }
+}
+function stopStream(){ if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; } }
+function closeCam(){ clearInterval(scanTimer); scanTimer = null; stopStream(); $('cam').classList.add('hidden'); }
+$('camDone').addEventListener('click', closeCam);
+$('camFlip').addEventListener('click', async () => { camFacing = camFacing === 'environment' ? 'user' : 'environment'; await startStream(); });
+let shots = 0;
+$('camShot').addEventListener('click', async () => {
+  const v = $('camVideo'); if (!v.videoWidth) return;
+  $('camFlash').style.opacity = .85; setTimeout(() => $('camFlash').style.opacity = 0, 120);
+  if (navigator.vibrate) navigator.vibrate(30);
+  const p = await addPhotoFromSource(v);
+  if (p) {
+    shots++;
+    const im = document.createElement('img'); im.src = p.thumb; $('camStrip').prepend(im);
+    while ($('camStrip').children.length > 4) $('camStrip').lastChild.remove();
+    $('camInfo').textContent = photos.length + ' photo(s) · uploading live';
+  }
+});
+$('camBtn').addEventListener('click', () => openCam('photo'));
+
+async function startScan(){
+  try {
+    if (!detector) {
+      const want = ['code_128','code_39','code_93','ean_13','ean_8','upc_a','itf','qr_code','data_matrix'];
+      const have = BarcodeDetector.getSupportedFormats ? await BarcodeDetector.getSupportedFormats() : want;
+      detector = new BarcodeDetector({ formats: want.filter(f => have.includes(f)) });
+    }
+  } catch (e) { closeCam(); toast('Barcode scanning is not supported here. Type the serial number.'); return; }
+  $('camInfo').textContent = 'Point at the serial number barcode';
+  scanTimer = setInterval(async () => {
+    const v = $('camVideo'); if (!v.videoWidth) return;
+    try {
+      const codes = await detector.detect(v);
+      const c = codes.find(x => x.rawValue && x.rawValue.trim().length >= 6);
+      if (c) {
+        const val = c.rawValue.trim().toUpperCase();
+        if (navigator.vibrate) navigator.vibrate(60);
+        closeCam();
+        const el = $(scanTarget); el.value = val; el.dispatchEvent(new Event('change'));
+        toast('Scanned ' + val);
+        if (scanTarget === 'loadUnit') loadRecord(val);
+        else if (scanTarget === 'box' && !$('unit').value) setTimeout(() => openCam('scan', 'unit'), 400);
+      }
+    } catch (e) {}
+  }, 250);
+}
+document.querySelectorAll('[data-scan]').forEach(b => {
+  if (!hasBarcode || !hasLiveCam) { b.classList.add('hidden'); return; }
+  b.addEventListener('click', () => openCam('scan', b.dataset.scan));
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden && !$('cam').classList.contains('hidden')) closeCam(); });
+
+/* ===================== LIVE FEED / OPEN ===================== */
+function statusBadge(s){ return s === 'Open' ? '<span class="badge b-warn">Open</span>' : s === 'Closed' ? '<span class="badge b-ok">Closed</span>' : '<span class="badge b-na">' + esc(s || '–') + '</span>'; }
+async function refreshFeed(){
+  try {
+    const r = await api('feed', { limit: 40 });
+    $('kT').textContent = r.today.total; $('kO').textContent = r.today.open; $('kC').textContent = r.today.closed;
+    $('feedTime').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    $('feedTotals').textContent = 'All time: ' + r.totals.total + ' inspected · ' + r.totals.open + ' open · ' + r.totals.closed + ' closed. Updates every ' + (FEED_EVERY_MS / 1000) + ' s.';
+    $('feedList').innerHTML = r.items.length ? r.items.map(it =>
+      '<div class="it" data-unit="' + esc(it.unit) + '"><div><div class="sn">' + esc(it.unit) + ' <span class="muted small">' + esc(it.model) + '</span></div>' +
+      '<div class="meta">' + esc(it.inspector) + ' · ' + esc(it.ts) + (it.batch ? ' · ' + esc(it.batch) : '') + '</div>' +
+      '<div class="meta">' + esc(it.defect || '') + (it.match === 'Mismatch' ? ' · <span style="color:var(--ng)">SN mismatch</span>' : '') + '</div></div>' +
+      '<div class="r">' + statusBadge(it.status) + (it.photos ? '<div class="meta">📷 ' + it.photos + '</div>' : '') + '</div></div>').join('')
+      : '<div class="note">No inspections yet.</div>';
+  } catch (e) { $('feedTime').textContent = 'Offline · ' + e.message; }
+}
+async function refreshOpen(){
+  try {
+    const r = await api('open');
+    $('openCnt').textContent = r.items.length;
+    $('openList').innerHTML = r.items.length ? r.items.map(it =>
+      '<div class="it" data-unit="' + esc(it.unit) + '"><div><div class="sn">' + esc(it.unit) + ' <span class="muted small">' + esc(it.model) + '</span></div>' +
+      '<div class="meta">' + esc(it.inspector) + ' · ' + esc(it.ts) + '</div><div class="meta">' + esc(it.defect || '') + '</div></div>' +
+      '<div class="r"><span class="badge b-warn">Open</span></div></div>').join('')
+      : '<div class="note">No open inspections.</div>';
+  } catch (e) {}
+}
+['feedList','openList'].forEach(id => $(id).addEventListener('click', e => {
+  const it = e.target.closest('.it[data-unit]'); if (!it) return;
+  if (!confirmLeave()) return;
+  loadRecord(it.dataset.unit);
+}));
+$('feedRefresh').addEventListener('click', refreshFeed);
+
+/* ===================== USERS (admin) ===================== */
+let usersCache = [];
+async function loadUsers(){
+  try {
+    const r = await api('users'); usersCache = r.users; renderUsers();
+  } catch (e) { $('uErr').textContent = e.message; }
+}
+function renderUsers(){
+  $('uTable').innerHTML = '<tr><th>Login ID</th><th>Name</th><th>Role</th><th>Status</th><th></th></tr>' + usersCache.map(u =>
+    '<tr><td><b>' + esc(u.id) + '</b></td><td>' + esc(u.name) + '</td><td>' + (u.role === 'admin' ? 'Admin' : 'Inspector') + '</td><td>' +
+    (u.active ? (u.mustChange ? '<span class="badge b-warn">New password</span>' : '<span class="badge b-ok">Active</span>') : '<span class="badge b-na">Disabled</span>') +
+    '</td><td><button class="btn ghost allok" type="button" data-edit="' + esc(u.id) + '">Edit</button></td></tr>').join('');
+}
+$('uTable').addEventListener('click', e => {
+  const b = e.target.closest('[data-edit]'); if (!b) return;
+  const u = usersCache.find(x => x.id === b.dataset.edit); if (!u) return;
+  $('uFormTitle').textContent = 'Edit ' + u.id;
+  $('uId').value = u.id; $('uId').readOnly = true; $('uName').value = u.name; $('uRole').value = u.role; $('uActive').value = u.active ? '1' : '0';
+  $('uPw').value = ''; $('uPwHint').textContent = '(leave empty to keep the current password)'; $('uErr').textContent = '';
+});
+function clearUserForm(){
+  $('uFormTitle').textContent = 'Add login ID'; $('uId').readOnly = false;
+  ['uId','uName','uPw'].forEach(i => $(i).value = ''); $('uRole').value = 'inspector'; $('uActive').value = '1';
+  $('uPwHint').textContent = '(required)'; $('uErr').textContent = '';
+}
+$('uNew').addEventListener('click', clearUserForm);
+$('uGen').addEventListener('click', () => {
+  const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const r = crypto.getRandomValues(new Uint32Array(10));
+  $('uPw').value = Array.from(r, x => a[x % a.length]).join('');
+});
+$('uSave').addEventListener('click', async () => {
+  $('uErr').textContent = '';
+  const b = $('uSave'); b.disabled = true;
+  try {
+    const r = await api('saveUser', { userId: $('uId').value.trim(), name: $('uName').value.trim(), role: $('uRole').value, active: $('uActive').value === '1', password: $('uPw').value });
+    usersCache = r.users; renderUsers();
+    const pw = $('uPw').value;
+    toast(pw ? 'Saved. Give ' + $('uId').value.trim() + ' this password: ' + pw : 'Saved.', 8000);
+    clearUserForm();
+  } catch (e) { $('uErr').textContent = e.message; }
+  finally { b.disabled = false; }
+});
+
+/* ===================== START ===================== */
+window.addEventListener('beforeunload', e => { if (photos.some(p => p.status === 'uploading') || busySave) { e.preventDefault(); e.returnValue = ''; } });
+(async function boot(){
+  if (!token) return showLogin();
+  try { const r = await api('me'); await startApp(r.user); }
+  catch (e) { showLogin(); }
+})();
+</script>
+</body>
+</html>
