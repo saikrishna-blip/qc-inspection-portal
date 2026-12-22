@@ -317,6 +317,17 @@ table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spa
   </div>
 </div>
 
+<!-- ============ ALREADY SAVED POPUP ============ -->
+<div class="modal hidden" id="dupModal">
+  <div class="box">
+    <h3 style="color:#b45309">⚠ Already saved</h3>
+    <div id="dupText" style="margin:8px 0 14px;line-height:1.5"></div>
+    <button class="btn primary block" id="dupEdit" type="button" style="margin-bottom:8px">Open saved record to edit</button>
+    <button class="btn ghost block" id="dupClear" type="button" style="margin-bottom:8px">Clear form, next unit</button>
+    <button class="btn ghost block" data-close type="button">Close</button>
+  </div>
+</div>
+
 <!-- ============ MENU / PASSWORD MODALS ============ -->
 <div class="modal hidden" id="menuModal">
   <div class="box">
@@ -551,6 +562,7 @@ async function updateModel(){
     if (seq === modelSeq) {
       $('model').value = r.model || '';
       if (!r.model) $('model').placeholder = 'Unknown serial — check the scan';
+      if (r.existing && !loadedRow && !$('mEdit').classList.contains('on')) showDup(r.existing, false);
     }
   } catch (e) {}
 }
@@ -622,6 +634,20 @@ function setSelect(id, val){
   s.value = val;
 }
 
+/* ===================== ALREADY SAVED ===================== */
+let dupUnit = '';
+function showDup(x, onSave){
+  dupUnit = String(x.unit || $('unit').value).trim().toUpperCase();
+  $('dupText').innerHTML = '<b>' + esc(dupUnit) + '</b> is already saved in the sheet (row ' + esc(x.row) + ')' +
+    (x.ts ? '<br>Saved: ' + esc(x.ts) : '') + (x.inspector ? ' by ' + esc(x.inspector) : '') + (x.status ? ' · Status: ' + esc(x.status) : '') +
+    '<br><br>' + (onSave ? 'Nothing new was saved, so there is no duplicate row.' : 'Saving it again is blocked.') +
+    ' To change it, open the saved record.';
+  $('dupModal').classList.remove('hidden');
+  try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch (e) {}
+}
+$('dupEdit').addEventListener('click', () => { closeModals(); loadRecord(dupUnit); });
+$('dupClear').addEventListener('click', () => { closeModals(); resetForm(true); $('box').focus(); });
+
 /* ===================== RESET / SAVE ===================== */
 function resetForm(full){
   loadedRow = 0; loadedUnit = ''; vocResolved = true;
@@ -671,8 +697,9 @@ $('saveBtn').addEventListener('click', async () => {
   const b = $('saveBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
   try {
     const r = await api(editMode ? 'update' : 'save', { data: data });
+    if (r.duplicate) { showDup(r, true); return; }
     $('result').innerHTML = '<b>' + (editMode ? 'Updated row ' + r.row : 'Saved as row ' + r.row) + '.</b> ' + esc(data.unit) + ' · ' + esc(r.model) +
-      ' · Serial check: ' + esc(r.match) + (data.photos.length ? ' · ' + data.photos.length + ' photo(s)' : '') + '<br>' + esc(r.conclusion);
+      ' · Serial check: ' + esc(r.match) + (data.photos.length ? ' · ' + data.photos.length + ' photo(s)' : '') + '<br>' + esc(r.conclusion) + (r.warning ? '<br><i>' + esc(r.warning) + '</i>' : '');
     $('result').classList.remove('hidden');
     resetForm(true);
     refreshOpen(); refreshFeed();
@@ -680,7 +707,7 @@ $('saveBtn').addEventListener('click', async () => {
     toast('Saved ✓');
     $('box').focus();
   } catch (e) {
-    showErr('Save failed: ' + e.message);
+    showErr('Save failed: ' + e.message + ' — your entries are kept. Tap Save again: if it was already saved, you will be told and no duplicate is made.');
   } finally {
     busySave = false; b.disabled = false; b.textContent = 'Save inspection';
   }
