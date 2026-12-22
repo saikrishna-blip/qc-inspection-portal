@@ -44,8 +44,10 @@ function portalHandle_(req) {
       const c = getFormConfig();
       return { ok: true, checks: c.checks, defects: c.defects, defectNote: c.defectNote, defaultBatch: c.defaultBatch, user: user };
     }
-    case 'model':
-      return { ok: true, model: deriveModelFromSerial(req.unit) };
+    case 'model': {
+      const ex = portalExisting_(req.unit);
+      return { ok: true, model: deriveModelFromSerial(req.unit), existing: ex };
+    }
     case 'voc': {
       const r = findVocOptions(req.unit, req.box || '');
       return { ok: true, options: r.options, note: r.note };
@@ -260,38 +262,83 @@ function portalThumbDataUrl_(id) {
   return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
 }
 
-/** Writes the photo links, and up to 3 photos as pictures inside the "Photo 1–3" cells. */
+/** Writes the photo links, and up to 3 photos as pictures inside the "Photo 1–3" cells.
+ *  Pictures are extras: if Google Sheets refuses one, the cell gets a text note and the save still succeeds. */
 function portalWritePhotos_(sh, row, ids) {
   const pCol = portalPhotosCol_(sh, ids.length > 0);
-  if (!pCol) return;
+  if (!pCol) return '';
   const cell = sh.getRange(row, pCol);
   cell.clearDataValidations();
   cell.setValue(ids.map(portalPhotoUrl_).join('\n')).setWrap(true);
-  let shown = 0;
+  SpreadsheetApp.flush();             // the links are saved before any picture is tried
+  let shown = 0, warn = '';
   PORTAL.IMG_HEADERS.forEach((h, i) => {
-    const c = portalHeaderCol_(sh, h, ids.length > 0, 130);
-    if (!c) return;
-    const r = sh.getRange(row, c);
-    r.clearDataValidations();
-    if (!ids[i]) { r.clearContent(); return; }
     try {
-      const img = SpreadsheetApp.newCellImage().setSourceUrl(portalThumbDataUrl_(ids[i]))
-        .setAltTextTitle('Photo ' + (i + 1)).setAltTextDescription(portalPhotoUrl_(ids[i])).build();
-      r.setValue(img);
-      shown++;
-    } catch (e) {
-      r.setValue('Photo ' + (i + 1) + ' (see link)');
-    }
+      const c = portalHeaderCol_(sh, h, ids.length > 0, 130);
+      if (!c) return;
+      const r = sh.getRange(row, c);
+      r.clearDataValidations();
+      if (!ids[i]) { r.clearContent(); return; }
+      try {
+        const img = SpreadsheetApp.newCellImage().setSourceUrl(portalThumbDataUrl_(ids[i]))
+          .setAltTextTitle('Photo ' + (i + 1)).setAltTextDescription(portalPhotoUrl_(ids[i])).build();
+        r.setValue(img);
+        SpreadsheetApp.flush();       // a refused picture fails here, not later in the save
+        shown++;
+      } catch (e) {
+        warn = 'Photo picture not shown in the sheet (link saved).';
+        try { r.setValue('Photo ' + (i + 1) + ' (see link)'); SpreadsheetApp.flush(); } catch (e2) {}
+      }
+    } catch (e) { warn = 'Photo picture not shown in the sheet (link saved).'; }
   });
-  if (shown) sh.setRowHeight(row, 96);
+  if (shown) { try { sh.setRowHeight(row, 96); } catch (e) {} }
+  return warn;
 }
 
-/** Thin borders round every cell of a data row, so new rows match the rest of the sheet. */
+/** Thin borders round every cell of a data row, so new rows match the rest of the sheet. Never blocks a save. */
 function portalFormatRow_(sh, row) {
-  const w = sh.getLastColumn();
-  sh.getRange(row, 1, 1, w)
-    .setBorder(true, true, true, true, true, true, '#8c97a3', SpreadsheetApp.BorderStyle.SOLID)
-    .setVerticalAlignment('middle');
+  try {
+    const w = sh.getLastColumn();
+    sh.getRange(row, 1, 1, w)
+      .setBorder(true, true, true, true, true, true, '#8c97a3', SpreadsheetApp.BorderStyle.SOLID)
+      .setVerticalAlignment('middle');
+    SpreadsheetApp.flush();
+  } catch (e) { console.warn('Border format skipped on row ' + row + ': ' + e.message); }
+}
+
+/** Retries a sheet write that hit a passing "Service error: Spreadsheets". */
+function portalRetry_(fn, check) {
+  let last;
+  for (let i = 0; i < 4; i++) {
+    try { return fn(); }
+    catch (e) {
+      last = e;
+      if (!/service error|internal error|try again|timed out|backend/i.test(String(e.message))) throw e;
+      Utilities.sleep(800 * (i + 1));
+      if (check) { const done = check(); if (done) return done; }  // the write went through after all
+    }
+  }
+  throw last;
+}
+
+/** Last row holding this unit serial number, or 0. Exact, case-insensitive match on the unit column. */
+function portalFindUnitRow_(sh, cols, unit) {
+  unit = String(unit || '').trim().toUpperCase();
+  if (!unit || sh.getLastRow() < 2) return 0;
+  const hits = sh.getRange(2, cols[H.UNIT], sh.getLastRow() - 1, 1)
+    .createTextFinder(unit).matchEntireCell(true).matchCase(false).findAll();
+  return hits.length ? hits[hits.length - 1].getRow() : 0;
+}
+
+/** Details of an inspection already saved for this unit, or null. */
+function portalExisting_(unit) {
+  const sh = portalSheet_();
+  const cols = getCols(sh);
+  const row = portalFindUnitRow_(sh, cols, unit);
+  if (!row) return null;
+  const v = sh.getRange(row, 1, 1, cols._width).getValues()[0];
+  return { row: row, unit: String(v[cols[H.UNIT] - 1]), ts: portalFmt_(v[cols[H.TS] - 1]),
+           inspector: String(v[cols[H.INSP] - 1] || ''), status: String(v[cols[H.STATUS] - 1] || '') };
 }
 
 function portalPhotoIdsFromCell_(v) {
@@ -376,6 +423,14 @@ function portalSave_(user, d, isUpdate) {
     const cols = getCols(sh);
     const r = recordFromForm(d);
     let row;
+    if (!isUpdate) {
+      // One inspection per unit: never add a second row. Tell the inspector where the first one is.
+      const ex = portalFindUnitRow_(sh, cols, unit);
+      if (ex) {
+        const e = portalExisting_(unit);
+        return { ok: true, duplicate: true, row: ex, unit: unit, ts: e ? e.ts : '', inspector: e ? e.inspector : '', status: e ? e.status : '' };
+      }
+    }
     if (isUpdate) {
       row = Number(d.row);
       if (!row || row < 2 || row > sh.getLastRow()) throw new Error('No record loaded to update.');
@@ -384,19 +439,22 @@ function portalSave_(user, d, isUpdate) {
       if (curUnit !== loadedUnit) throw new Error('The sheet changed since you loaded this record (row ' + row + ' is now ' + curUnit + '). Load it again.');
       const arr = sh.getRange(row, 1, 1, cols._width).getValues()[0];
       fillRow(arr, cols, r.rec);
-      sh.getRange(row, 1, 1, cols._width).setValues([arr]);
+      portalRetry_(() => { sh.getRange(row, 1, 1, cols._width).setValues([arr]); SpreadsheetApp.flush(); return row; });
     } else {
       r.rec[H.TS] = new Date();
       const arr = new Array(cols._width).fill('');
       fillRow(arr, cols, r.rec);
-      sh.appendRow(arr);
-      row = sh.getLastRow();
+      row = portalRetry_(
+        () => { sh.appendRow(arr); SpreadsheetApp.flush(); return sh.getLastRow(); },
+        () => portalFindUnitRow_(sh, cols, unit));
     }
+    // The inspection is now safely in the sheet. Photos-as-pictures and borders are extras that never fail the save.
+    let warn = '';
     const ids = (d.photos || []).filter(x => /^[A-Za-z0-9_-]{20,}$/.test(x));
-    portalWritePhotos_(sh, row, ids);
+    try { warn = portalWritePhotos_(sh, row, ids); }
+    catch (e) { warn = 'Saved, but the photo links could not be written: ' + e.message; console.warn(e); }
     portalFormatRow_(sh, row);
-    SpreadsheetApp.flush(); // surface any write error here, as a readable message
-    return { ok: true, row: row, match: r.match, conclusion: r.conclusion, model: model };
+    return { ok: true, row: row, match: r.match, conclusion: r.conclusion, model: model, warning: warn };
   } finally {
     lock.releaseLock();
   }
