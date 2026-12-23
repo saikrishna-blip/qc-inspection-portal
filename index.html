@@ -140,6 +140,10 @@ table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spa
   .savebar .msg.show{display:block;position:absolute;bottom:100%;left:0;right:0;background:#fff;padding:8px 12px;border-top:1px solid var(--line)}
   nav.tabs{top:56px}
 }
+.prod{display:inline-flex;background:rgba(255,255,255,.14);border-radius:10px;padding:3px;flex:none}
+.prod a,.prod b{padding:7px 12px;border-radius:8px;font-size:14px;font-weight:700;color:#fff;text-decoration:none;min-height:34px;display:inline-flex;align-items:center}
+.prod b{background:#fff;color:var(--navy)}
+@media(max-width:620px){header.top{gap:8px;padding-left:10px;padding-right:10px}header.top h1{display:none}header.top .who{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}}
 </style>
 </head>
 <body>
@@ -148,7 +152,7 @@ table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spa
 <div id="loginView" class="loginwrap hidden">
   <form class="login" id="loginForm" autocomplete="on">
     <h1>QC Inspection</h1>
-    <p>Lumio returned-unit QC portal. Sign in with your login ID.</p>
+    <p>Projector and TV inspection, one login. Sign in with your login ID.</p>
     <label class="f" for="lid">Login ID</label>
     <input type="text" id="lid" autocomplete="username" autocapitalize="none" spellcheck="false" required>
     <label class="f" for="lpw">Password</label>
@@ -163,6 +167,7 @@ table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spa
 <div id="appView" class="hidden">
   <header class="top">
     <h1>QC Inspection Portal</h1>
+    <div class="prod"><b>Projector</b><a href="tv.html">TV</a></div>
     <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
     <button class="iconbtn" id="menuBtn" title="Menu" aria-label="Menu">☰</button>
   </header>
@@ -424,6 +429,7 @@ $('loginForm').addEventListener('submit', async e => {
     const r = await api('login', { userId: $('lid').value.trim(), password: $('lpw').value });
     token = r.token; store.set('qc_token', token); store.set('qc_lid', $('lid').value.trim());
     $('lpw').value = '';
+    if (toTv() && !r.mustChange) return location.replace('tv.html');
     await startApp(r.user);
     if (r.mustChange) openPw(true);
   } catch (err) {
@@ -433,11 +439,14 @@ $('loginForm').addEventListener('submit', async e => {
   }
 });
 
+/** The TV page has no login of its own: it sends people here with ?next=tv and gets them back after sign-in. */
+function toTv(){ return new URLSearchParams(location.search).get('next') === 'tv'; }
 function showLogin(){
   $('appView').classList.add('hidden');
   $('loginView').classList.remove('hidden');
   $('lid').value = store.get('qc_lid') || '';
   ($('lid').value ? $('lpw') : $('lid')).focus();
+  if (toTv() && location.search.includes('expired')) $('loginErr').textContent = 'Your session ended. Please sign in again.';
 }
 
 function signOut(expired){
@@ -1229,7 +1238,7 @@ window.addEventListener('pagehide', saveDraftNow);
 window.addEventListener('beforeunload', e => { if (photos.some(p => p.status === 'uploading') || busySave) { e.preventDefault(); e.returnValue = ''; } });
 (async function boot(){
   if (!token) return showLogin();
-  try { const r = await api('me'); await startApp(r.user); }
+  try { const r = await api('me'); if (toTv()) return location.replace('tv.html'); await startApp(r.user); }
   catch (e) { showLogin(); }
 })();
 </script>
