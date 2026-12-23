@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d3b66">
+<title>TV QC – QC Inspection Portal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --navy:#0d3b66; --navy2:#145a93; --ink:#1b2530; --muted:#5f6b78; --line:#dde3ea; --bg:#eef2f6; --card:#fff;
+  --ok:#1e7b47; --ok-bg:#e3f4ea; --ng:#c62828; --ng-bg:#fde7e7; --na:#6b7785; --na-bg:#eceff2; --warn:#b26a00; --warn-bg:#fff3dc;
+  --r:12px; --sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+header.top{position:sticky;top:0;z-index:20;background:linear-gradient(90deg,var(--navy),var(--navy2));color:#fff;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:12px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header.top h1{font-size:17px;margin:0;font-weight:700;letter-spacing:.2px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .who{font-size:13px;opacity:.9;text-align:right;line-height:1.2}
+header.top .who b{display:block;font-size:14px}
+.iconbtn{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;min-width:40px;min-height:40px}
+.iconbtn:hover{background:rgba(255,255,255,.24)}
+nav.tabs{position:sticky;top:60px;z-index:15;display:flex;gap:4px;background:#fff;border-bottom:1px solid var(--line);padding:0 8px;overflow-x:auto}
+nav.tabs button{border:0;background:none;padding:12px 14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button.on{color:var(--navy);border-bottom-color:var(--navy)}
+nav.tabs .cnt{background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:1px 8px;font-size:12px;margin-left:4px}
+main{max-width:1240px;margin:0 auto;padding:14px 12px 120px}
+.card{background:var(--card);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#334;margin:0 0 10px;font-weight:700}
+.grid{display:grid;gap:12px}
+@media(min-width:900px){.grid.two{grid-template-columns:380px 1fr;align-items:start}.stickycol{position:sticky;top:120px}}
+label.f{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+input[type=text],input[type=password],select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none;min-height:44px}
+input:focus,select:focus,textarea:focus{border-color:var(--navy2);box-shadow:0 0 0 3px rgba(20,90,147,.15)}
+input[readonly]{background:#f3f5f8;font-weight:700}
+textarea{min-height:70px;resize:vertical}
+.row2{display:flex;gap:8px;align-items:center}.row2>input{flex:1}
+.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:700;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--navy);color:#fff}.btn.primary:hover{background:#0b3257}
+.btn.ghost{background:#eef3f8;color:var(--navy)}.btn.ghost:hover{background:#e2ebf4}
+.btn.danger{background:var(--ng-bg);color:var(--ng)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.block{width:100%}
+.scan{background:#eef3f8;border:0;border-radius:10px;min-width:46px;min-height:44px;cursor:pointer;color:var(--navy);font-weight:700}
+.badge{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+.b-ok{background:var(--ok-bg);color:var(--ok)}.b-ng{background:var(--ng-bg);color:var(--ng)}.b-warn{background:var(--warn-bg);color:var(--warn)}.b-na{background:var(--na-bg);color:var(--na)}.b-blue{background:#e5effa;color:var(--navy)}
+.note{font-size:12.5px;color:var(--muted);margin-top:6px}
+.note.err{color:var(--ng)}
+.seg{display:inline-flex;gap:6px;flex-wrap:nowrap}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{min-width:52px;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#56606b;cursor:pointer;background:#fff;user-select:none}
+.seg input:checked+label.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg input:checked+label.ng{background:var(--ng);border-color:var(--ng);color:#fff}
+.seg input:checked+label.na,.seg input:checked+label.open{background:var(--na);border-color:var(--na);color:#fff}
+.seg input:checked+label.yes{background:var(--ng);border-color:var(--ng);color:#fff}
+.seg input:checked+label.no{background:var(--ok);border-color:var(--ok);color:#fff}
+.chk{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #f0f2f5}
+.chk:first-of-type{border-top:0}
+.chk span{flex:1;min-width:0}
+fieldset{border:0;margin:0 0 12px;padding:0}
+.grp{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.grp h2{margin:0}
+.allok{font-size:12px;padding:6px 10px;min-height:32px}
+.checks{display:grid;gap:12px}
+@media(min-width:1100px){.checks{grid-template-columns:1fr 1fr}}
+.vocbox{background:var(--warn-bg);border:1px solid #f3d9a8;border-radius:10px;padding:10px 12px;font-weight:600;min-height:44px}
+.vocpick{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:6px;cursor:pointer}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:10px}
+.ph{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#dfe5ec;border:1px solid var(--line)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .x{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-weight:700;cursor:pointer}
+.ph .st{position:absolute;left:0;right:0;bottom:0;font-size:11px;padding:3px 6px;background:rgba(0,0,0,.55);color:#fff}
+.ph.fail{outline:2px solid var(--ng)}
+.ph a{position:absolute;inset:0}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:25;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-top:1px solid var(--line);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.savebar .in{max-width:1240px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.savebar .msg{flex:1;font-size:13px;min-width:0}
+.savebar .btn{min-width:180px}
+.result{border-radius:10px;padding:12px;background:var(--ok-bg);color:#14532d;margin-bottom:12px}
+.list .it{display:flex;gap:10px;align-items:flex-start;padding:10px 4px;border-top:1px solid #eef1f4;cursor:pointer}
+.list .it:first-child{border-top:0}
+.list .it:hover{background:#f7f9fb}
+.it .sn{font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.it .meta{font-size:12.5px;color:var(--muted)}
+.it .r{margin-left:auto;text-align:right;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.kpi{background:#fff;border-radius:var(--r);box-shadow:var(--sh);padding:12px}
+.kpi b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(30,123,71,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(30,123,71,.55)}70%{box-shadow:0 0 0 8px rgba(30,123,71,0)}100%{box-shadow:0 0 0 0 rgba(30,123,71,0)}}
+.mode{display:flex;gap:8px}
+.mode button{flex:1}
+.mode .on{background:var(--navy);color:#fff}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th,table.t td{text-align:left;padding:9px 8px;border-top:1px solid #eef1f4}
+table.t th{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;border-top:0}
+/* login */
+.loginwrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#0d3b66,#145a93 55%,#eef2f6 55%)}
+.login{width:100%;max-width:380px;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:26px 22px}
+.login h1{margin:0 0 2px;font-size:22px;color:var(--navy)}
+.login p{margin:0 0 14px;color:var(--muted);font-size:13.5px}
+/* modal + camera */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(10,20,30,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+.modal .box{background:#fff;border-radius:16px;width:100%;max-width:440px;padding:18px;max-height:92vh;overflow:auto}
+.modal .box h3{margin:0 0 6px}
+.cam{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
+.cam video{flex:1;width:100%;height:100%;object-fit:contain;background:#000;min-height:0}
+.cam .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;padding-bottom:max(14px,env(safe-area-inset-bottom));background:#000}
+.cam .shutter{width:72px;height:72px;border-radius:50%;border:5px solid #fff;background:#fff;box-shadow:inset 0 0 0 3px #000;cursor:pointer}
+.cam .shutter:active{transform:scale(.94)}
+.cam .side{min-width:96px;color:#fff;background:rgba(255,255,255,.14);border:0;border-radius:12px;padding:10px 12px;font-weight:700;cursor:pointer}
+.cam .topbar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;background:linear-gradient(#000a,#0000)}
+.cam .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+.cam .strip{position:absolute;left:12px;top:74px;display:flex;gap:6px}
+.cam .strip img{width:48px;height:48px;object-fit:cover;border-radius:8px;border:2px solid #fff}
+.cam .aim{position:absolute;left:8%;right:8%;top:24%;height:40%;border:3px solid rgba(255,255,255,.9);border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.38);transition:border-color .15s}
+.cam .aim.ok{border-color:#34c759}
+.cam .laser{position:absolute;left:4%;right:4%;height:2px;background:#ff3b30;box-shadow:0 0 10px #ff3b30;animation:las 1.4s ease-in-out infinite alternate}
+@keyframes las{from{top:10%}to{top:90%}}
+.cam .tbtn{border:0;border-radius:999px;padding:8px 14px;min-height:40px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;white-space:nowrap}
+.cam .tbtn.on{background:#ffd54a;color:#000}
+.cam .scanmsg{position:absolute;left:14px;right:14px;top:67%;text-align:center;color:#fff;font-weight:600;font-size:14px;text-shadow:0 1px 3px #000}
+.cam .zoomrow{position:absolute;left:18px;right:18px;bottom:118px;display:flex;gap:10px;align-items:center;color:#fff;font-size:13px;font-weight:600}
+.cam .zoomrow input{flex:1;accent-color:#ffd54a}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;z-index:70;background:#1b2530;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:92vw;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.small{font-size:12.5px}
+.muted{color:var(--muted)}
+@media(max-width:560px){
+  header.top h1{font-size:15px}
+  .chk{flex-wrap:wrap}.chk span{flex-basis:100%}.chk .seg{width:100%}.chk .seg label{flex:1}
+  .savebar .btn{min-width:0;flex:1}
+  .savebar .msg{display:none}
+  .savebar .msg.show{display:block;position:absolute;bottom:100%;left:0;right:0;background:#fff;padding:8px 12px;border-top:1px solid var(--line)}
+  nav.tabs{top:56px}
+}
+.prod{display:inline-flex;background:rgba(255,255,255,.14);border-radius:10px;padding:3px;flex:none}
+.prod a,.prod b{padding:7px 12px;border-radius:8px;font-size:14px;font-weight:700;color:#fff;text-decoration:none;min-height:34px;display:inline-flex;align-items:center}
+.prod b{background:#fff;color:var(--navy)}
+@media(max-width:620px){header.top{gap:8px;padding-left:10px;padding-right:10px}header.top h1{display:none}header.top .who{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis}}
+.quick{border:1px dashed #b7c4d2;background:#fff;color:var(--navy);border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;min-height:34px;margin-top:6px}
+input.bad{border-color:var(--ng);background:var(--ng-bg)}
+.kpis.four{grid-template-columns:repeat(4,1fr)}
+.seg label.mis{min-width:72px}.seg input:checked+label.mis{background:var(--warn);border-color:var(--warn);color:#fff}
+.varun{background:#fff9e0;border:1px solid #f0dc96;border-radius:10px;padding:2px 12px 12px;margin-top:12px}
+@media(max-width:560px){.kpis.four{grid-template-columns:1fr 1fr}.chk .seg label.mis,.chk .seg label{min-width:0;padding:8px 4px}}
+</style>
+</head>
+<body>
+
+<div id="bootMsg" class="loginwrap hidden"><div class="login"><h1>TV QC could not open</h1><p id="bootErr"></p>
+  <button class="btn primary block" type="button" onclick="location.reload()">Try again</button>
+  <a class="btn ghost block" style="margin-top:8px;text-decoration:none" href="index.html">Go to projector inspection</a></div></div>
+
+<!-- ============ APP ============ -->
+<div id="appView" class="hidden">
+  <header class="top">
+    <h1>QC Inspection Portal</h1>
+    <div class="prod"><a href="index.html">Projector</a><b>TV</b></div>
+    <div class="who"><b id="whoName"></b><span id="whoRole"></span></div>
+    <button class="iconbtn" id="menuBtn" title="Menu" aria-label="Menu">☰</button>
+  </header>
+  <nav class="tabs" id="tabs">
+    <button data-tab="inspect" class="on">Inspection</button>
+    <button data-tab="pending">Pending <span class="cnt" id="pendCnt">–</span></button>
+    <button data-tab="open">NTF open <span class="cnt" id="openCnt">0</span></button>
+    <button data-tab="feed">Live feed</button>
+  </nav>
+
+  <main>
+    <!-- ======== INSPECTION ======== -->
+    <section id="tab-inspect">
+      <div id="result" class="result hidden"></div>
+      <div class="grid two">
+        <div class="stickycol">
+          <div class="card">
+            <h2>Mode</h2>
+            <div class="mode">
+              <button class="btn ghost on" id="mNew" type="button">New inspection</button>
+              <button class="btn ghost" id="mEdit" type="button">Edit existing</button>
+            </div>
+            <div id="loadBox" class="hidden" style="margin-top:10px">
+              <label class="f" for="loadUnit">TV Back SN to edit</label>
+              <div class="row2">
+                <input type="text" id="loadUnit" inputmode="text" autocapitalize="characters">
+                <button class="scan" type="button" data-scan="loadUnit" title="Scan barcode">▦</button>
+                <button class="btn primary" id="loadBtn" type="button">Load</button>
+              </div>
+              <div id="loadMsg" class="note"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Back label</h2>
+            <label class="f" for="insp">Inspector</label>
+            <input type="text" id="insp" readonly>
+            <label class="f" for="unit">TV Back SN</label>
+            <div class="row2">
+              <input type="text" id="unit" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="C861D0XXXXXX">
+              <button class="scan" type="button" data-scan="unit" title="Scan barcode" aria-label="Scan barcode">▦</button>
+            </div>
+            <div id="unitNote" class="note"></div>
+            <label class="f" for="mn">TV Back MN</label>
+            <div class="row2">
+              <input type="text" id="mn" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="1111XXXXXXXXXXX">
+              <button class="scan" type="button" data-scan="mn" title="Scan barcode" aria-label="Scan barcode">▦</button>
+            </div>
+            <div style="display:flex;gap:10px">
+              <div style="flex:2"><label class="f" for="model">Model</label><select id="model"></select></div>
+              <div style="flex:1"><label class="f" for="size">Size (inch)</label><select id="size"></select></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Customer complaint (VOC)</h2>
+            <div id="vocPicks"></div>
+            <textarea id="voc" placeholder="Fills in from the WH list when you scan the TV Back SN" aria-label="VOC"></textarea>
+            <div id="vocNote" class="note"></div>
+          </div>
+
+          <div class="card">
+            <h2>Serial number check</h2>
+            <label class="f" for="inside">TV Inside SN (TV settings screen)</label>
+            <input type="text" id="inside" autocapitalize="characters" autocomplete="off" spellcheck="false">
+            <button class="quick" type="button" data-fill="inside" data-val="No Power">TV does not start: No Power</button>
+            <label class="f" for="mrpSn">TV MRP SN (box label)</label>
+            <div class="row2">
+              <input type="text" id="mrpSn" autocapitalize="characters" autocomplete="off" spellcheck="false">
+              <button class="scan" type="button" data-scan="mrpSn" title="Scan barcode" aria-label="Scan barcode">▦</button>
+            </div>
+            <label class="f" for="mrpMn">TV MRP MN (box label)</label>
+            <div class="row2">
+              <input type="text" id="mrpMn" autocapitalize="characters" autocomplete="off" spellcheck="false">
+              <button class="scan" type="button" data-scan="mrpMn" title="Scan barcode" aria-label="Scan barcode">▦</button>
+            </div>
+            <button class="quick" type="button" data-fill="mrpSn,mrpMn" data-val="N/A">No box or MRP label: N/A</button>
+            <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap" id="badges"></div>
+          </div>
+
+          <div class="card">
+            <h2>Defective image</h2>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn primary" id="camBtn" type="button">📷 Take photo</button>
+              <button class="btn ghost" id="galBtn" type="button">Add from gallery</button>
+            </div>
+            <input type="file" id="fileIn" accept="image/*" multiple class="hidden">
+            <input type="file" id="capIn" accept="image/*" capture="environment" class="hidden">
+            <input type="file" id="scanFileIn" accept="image/*" capture="environment" class="hidden">
+            <div class="note">Photos upload straight away and are linked to this TV when you save.</div>
+            <div class="photos" id="photos"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h2>WH QC validation result</h2>
+            <label class="f" for="result0">Defect found</label>
+            <select id="result0"></select>
+            <div id="otherBox" class="hidden"><label class="f" for="other">Type the defect found</label><input type="text" id="other" maxlength="120"></div>
+            <div id="varunBox" class="varun hidden">
+              <label class="f" for="varun">NTF Cases (Varun's Remark)</label>
+              <textarea id="varun" placeholder="Leave empty until Varun has checked the TV"></textarea>
+              <div class="note">While this is empty the TV stays in <b>NTF open</b>. When it is filled, the case closes.</div>
+            </div>
+            <label class="f" for="rem">Remarks</label>
+            <textarea id="rem"></textarea>
+          </div>
+          <div class="card">
+            <div class="grp"><h2>Accessories</h2><button type="button" class="btn ghost allok" id="accAll">All OK</button></div>
+            <div id="acc"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======== LIVE FEED ======== -->
+    <section id="tab-feed" class="hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div class="live"><span class="dot"></span><span id="feedTime">Live</span></div>
+        <button class="btn ghost" id="feedRefresh" type="button">Refresh</button>
+      </div>
+      <div class="kpis four" style="margin-bottom:12px">
+        <div class="kpi"><b id="kT">–</b><span>Checked today</span></div>
+        <div class="kpi"><b id="kD">–</b><span>Checked in total</span></div>
+        <div class="kpi"><b id="kP">–</b><span>Pending in WH list</span></div>
+        <div class="kpi"><b id="kO">–</b><span>NTF waiting for Varun</span></div>
+      </div>
+      <div class="card"><h2>Latest inspections</h2><div class="list" id="feedList"></div></div>
+    </section>
+
+    <!-- ======== PENDING ======== -->
+    <section id="tab-pending" class="hidden">
+      <div class="card">
+        <div class="grp"><h2>TVs waiting for WH QC</h2><button class="btn ghost allok hidden" id="syncBtn" type="button">Update from WH list</button></div>
+        <input type="text" id="pendFind" placeholder="Search SN, MN, VOC or S.No" autocomplete="off" spellcheck="false" aria-label="Search pending TVs">
+        <div class="note" id="pendNote"></div>
+        <div class="list" id="pendList"></div>
+      </div>
+    </section>
+
+    <!-- ======== OPEN ======== -->
+    <section id="tab-open" class="hidden">
+      <div class="card"><h2>NTF, waiting for Varun's remark — tap one to edit</h2><div class="list" id="openList"></div></div>
+    </section>
+  </main>
+
+  <div class="savebar" id="saveBar">
+    <div class="in">
+      <div class="msg" id="err"></div>
+      <button class="btn ghost" id="resetBtn" type="button">Clear</button>
+      <button class="btn primary" id="saveBtn" type="button">Save inspection</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ ALREADY SAVED POPUP ============ -->
+<div class="modal hidden" id="dupModal">
+  <div class="box">
+    <h3 style="color:#b45309">⚠ Already saved</h3>
+    <div id="dupText" style="margin:8px 0 14px;line-height:1.5"></div>
+    <button class="btn primary block" id="dupEdit" type="button" style="margin-bottom:8px">Open saved record to edit</button>
+    <button class="btn ghost block" id="dupClear" type="button" style="margin-bottom:8px">Clear form, next unit</button>
+    <button class="btn ghost block" data-close type="button">Close</button>
+  </div>
+</div>
+
+<!-- ============ MENU / PASSWORD MODALS ============ -->
+<div class="modal hidden" id="menuModal">
+  <div class="box">
+    <h3 id="menuName"></h3>
+    <div class="note" id="menuInfo" style="margin-bottom:12px"></div>
+    <button class="btn ghost block" id="pwOpen" type="button" style="margin-bottom:8px">Change password</button>
+    <button class="btn danger block" id="logoutBtn" type="button" style="margin-bottom:8px">Sign out</button>
+    <button class="btn ghost block" data-close type="button">Close</button>
+  </div>
+</div>
+<div class="modal hidden" id="pwModal">
+  <div class="box">
+    <h3 id="pwTitle">Change password</h3>
+    <div class="note" id="pwInfo"></div>
+    <label class="f" for="pwOld">Current password</label>
+    <input type="password" id="pwOld" autocomplete="current-password">
+    <label class="f" for="pwNew">New password (min 6 characters)</label>
+    <input type="password" id="pwNew" autocomplete="new-password">
+    <label class="f" for="pwNew2">Repeat new password</label>
+    <input type="password" id="pwNew2" autocomplete="new-password">
+    <div id="pwErr" class="note err"></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn primary" id="pwSave" type="button">Change password</button>
+      <button class="btn ghost" id="pwCancel" data-close type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CAMERA ============ -->
+<div class="cam hidden" id="cam">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="aim hidden" id="camAim"><div class="laser"></div></div>
+  <div class="flash" id="camFlash"></div>
+  <div class="topbar"><div><b id="camTitle">Take photo</b><div id="camInfo" class="small"></div></div><button class="tbtn hidden" id="camTorch" type="button">🔦 Torch off</button></div>
+  <div class="scanmsg hidden" id="scanMsg"></div>
+  <div class="zoomrow hidden" id="zoomRow"><span>Zoom</span><input type="range" id="camZoom" min="1" max="2" step="0.1" value="1"><span id="zoomVal">1.0×</span></div>
+  <div class="strip" id="camStrip"></div>
+  <div class="bar">
+    <button class="side" id="camFlip" type="button">⟲ Flip</button>
+    <button class="shutter" id="camShot" type="button" aria-label="Take photo"></button>
+    <button class="side hidden" id="camSnap" type="button">📸 Photo scan</button>
+    <button class="side" id="camDone" type="button">Done</button>
+  </div>
+</div>
+
+<script>
+/* ===================== CONFIG ===================== */
+const API_URL = 'https://script.google.com/macros/s/AKfycbx7sAo4y4p6FoMtgiUaRgRBpqzOzbZwrsD_97-BpXLp-2jzqGgLcdxMvWuSIX8BWe0iFg/exec';
+const FEED_EVERY_MS = 15000;     // live feed refresh
+const PHOTO_MAX = 1600;          // longest side of stored photo (px)
+const THUMB_MAX = 320;
+
+/* ===================== HELPERS ===================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+let token = store.get('qc_token') || '';
+let me = null, CFG = null;
+let loadedRow = 0, loadedUnit = '', vocResolved = true, feedTimer = null, busySave = false, byMn = false;
+const ACC = ['Remote', 'Base Stands', 'Power Cord', 'AV Cables'];
+let photos = [];   // {key, id, thumb, status:'uploading'|'done'|'failed', file}
+
+function toast(msg, ms){
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms || 2600);
+}
+
+async function api(action, data){
+  const body = JSON.stringify(Object.assign({ action: action, token: token }, data || {}));
+  let res;
+  try {
+    res = await fetch(API_URL, { method: 'POST', body: body, redirect: 'follow' });
+  } catch (e) {
+    throw new Error('No connection to the server. Check the internet and try again.');
+  }
+  let j;
+  try { j = await res.json(); } catch (e) { throw new Error('Server sent an unexpected reply (HTTP ' + res.status + ').'); }
+  if (!j.ok) {
+    if (j.code === 'AUTH') { signOut(true); }
+    throw new Error(j.error || 'Server error');
+  }
+  return j;
+}
+
+/* ===================== LOGIN ===================== */
+/** There is one login page for both tools: index.html. */
+function showLogin(expired){ location.replace('index.html?next=tv' + (expired ? '&expired=1' : '')); }
+
+function signOut(expired){
+  if (token && !expired) api('logout').catch(() => {});
+  token = ''; store.del('qc_token'); me = null;
+  clearInterval(feedTimer);
+  closeModals();
+  showLogin(expired);
+}
+
+async function startApp(user){
+  me = user;
+  $('appView').classList.remove('hidden');
+  $('whoName').textContent = me.name;
+  $('whoRole').textContent = me.role === 'admin' ? 'Admin' : 'Inspector';
+  $('syncBtn').classList.toggle('hidden', me.role !== 'admin');
+  $('insp').value = me.name;
+  if (!CFG) { CFG = await api('tvConfig'); buildForm(); }
+  const draft = readDraft();
+  resetForm(true);
+  if (draft) applyDraft(draft);
+  refreshFeed();
+  clearInterval(feedTimer);
+  feedTimer = setInterval(() => { if (!document.hidden) refreshFeed(); }, FEED_EVERY_MS);
+  // Load the barcode engine in the background so the first scan starts instantly.
+  setTimeout(() => { if (typeof loadZxw === 'function') loadZxw().catch(() => {}); }, 2500);
+}
+
+/* ===================== TABS / MENU ===================== */
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]'); if (!b) return;
+  showTab(b.dataset.tab);
+});
+function showTab(name){
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  ['inspect','pending','open','feed'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== name));
+  $('saveBar').classList.toggle('hidden', name !== 'inspect');
+  if (name === 'feed') refreshFeed();
+  if (name === 'open') refreshFeed();
+  if (name === 'pending') loadPending();
+  window.scrollTo(0, 0);
+}
+$('menuBtn').addEventListener('click', () => {
+  $('menuName').textContent = me.name;
+  $('menuInfo').textContent = 'Login ID: ' + me.id + ' · ' + (me.role === 'admin' ? 'Admin' : 'Inspector');
+  $('menuModal').classList.remove('hidden');
+});
+$('logoutBtn').addEventListener('click', () => signOut(false));
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closeModals));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && !m.dataset.locked) closeModals(); }));
+function closeModals(){ document.querySelectorAll('.modal').forEach(m => { if (!m.dataset.locked) m.classList.add('hidden'); }); }
+
+/* ===================== PASSWORD ===================== */
+$('pwOpen').addEventListener('click', () => { closeModals(); openPw(false); });
+function openPw(forced){
+  const m = $('pwModal');
+  ['pwOld','pwNew','pwNew2'].forEach(i => $(i).value = '');
+  $('pwErr').textContent = '';
+  $('pwTitle').textContent = forced ? 'Set your own password' : 'Change password';
+  $('pwInfo').textContent = forced ? 'This is your first sign-in. Choose a new password that only you know.' : '';
+  $('pwCancel').classList.toggle('hidden', forced);
+  if (forced) m.dataset.locked = '1'; else delete m.dataset.locked;
+  m.classList.remove('hidden');
+  $('pwOld').focus();
+}
+$('pwSave').addEventListener('click', async () => {
+  $('pwErr').textContent = '';
+  if ($('pwNew').value !== $('pwNew2').value) { $('pwErr').textContent = 'The new passwords do not match.'; return; }
+  const b = $('pwSave'); b.disabled = true;
+  try {
+    await api('changePassword', { oldPassword: $('pwOld').value, newPassword: $('pwNew').value });
+    delete $('pwModal').dataset.locked; closeModals(); toast('Password changed.');
+  } catch (e) { $('pwErr').textContent = e.message; }
+  finally { b.disabled = false; }
+});
+
+/* ===================== FORM ===================== */
+function options(list, first){ return '<option value="">' + first + '</option>' + list.map(x => '<option value="' + esc(x) + '">' + esc(x) + '</option>').join(''); }
+function buildForm(){
+  $('model').innerHTML = options(CFG.models, 'Select…');
+  $('size').innerHTML = options(CFG.sizes, '–');
+  $('result0').innerHTML = options(CFG.results, 'Select result…') + '<option value="__other">Other (type the defect)</option>';
+  $('acc').innerHTML = ACC.map((a, i) => '<div class="chk"><span>' + esc(a) + '</span><div class="seg">' + CFG.accessories.map((v, k) =>
+    '<input type="radio" name="a' + i + '" id="a' + i + '_' + k + '" value="' + esc(v) + '"><label class="' + ({ OK: 'ok', Missing: 'mis', Damaged: 'ng', 'N/A': 'na' }[v] || 'na') + '" for="a' + i + '_' + k + '">' + esc(v) + '</label>').join('') +
+    '</div></div>').join('');
+}
+$('accAll').addEventListener('click', () => { ACC.forEach((a, i) => { $('a' + i + '_0').checked = true; }); saveDraftSoon(); });
+function accGet(i){ const r = document.querySelector('input[name="a' + i + '"]:checked'); return r ? r.value : ''; }
+function accSet(list){ (list || []).forEach((v, i) => { const el = [...document.querySelectorAll('input[name="a' + i + '"]')].find(x => x.value === v); if (el) el.checked = true; }); }
+function resultGet(){ return $('result0').value === '__other' ? $('other').value.trim() : $('result0').value; }
+function resultSet(v){
+  const known = !v || [...$('result0').options].some(o => o.value === v);
+  $('result0').value = known ? (v || '') : '__other'; $('other').value = known ? '' : v;
+  resultUi();
+}
+function isNtf(){ return /^NTF/i.test(resultGet()); }
+function resultUi(){
+  $('otherBox').classList.toggle('hidden', $('result0').value !== '__other');
+  $('varunBox').classList.toggle('hidden', !isNtf());
+}
+$('result0').addEventListener('change', () => { resultUi(); if ($('result0').value === '__other') $('other').focus(); });
+$('other').addEventListener('input', resultUi);
+
+/* ===================== SERIALS / VOC ===================== */
+function skipCmp(x){ return !x || x === '-' || x === 'NA' || x === 'N/A' || x.slice(0, 2) === 'NO'; }   // same rule as the red cells in the WH report
+function badges(){
+  const g = id => $(id).value.trim().toUpperCase();
+  let bad = 0, ok = 0;
+  [['inside', 'unit'], ['mrpSn', 'unit'], ['mrpMn', 'mn']].forEach(p => {
+    const a = g(p[0]), b = g(p[1]), m = !skipCmp(a) && !skipCmp(b);
+    $(p[0]).classList.toggle('bad', m && a !== b);
+    if (m) { if (a === b) ok++; else bad++; }
+  });
+  $('badges').innerHTML = (bad ? '<span class="badge b-ng">Does not match the back label: ' + bad + '</span>' : ok ? '<span class="badge b-ok">Matches the back label</span>' : '') +
+    (loadedRow ? '<span class="badge b-blue">Editing row ' + loadedRow + '</span>' : '');
+  const u = g('unit');
+  if (u && !isSn(u)) $('unitNote').innerHTML = '<span style="color:var(--warn)">A TV SN is normally 12 characters, 0-9 and A-F (no letter O). Check it.</span>';
+  else $('unitNote').textContent = '';
+}
+let autoMn = '', lookSeq = 0;
+function fillSize(){ const z = CFG.sizeByMn[$('mn').value.trim().slice(0, 4)]; if (z && !$('size').value) setSelect('size', z); }
+async function lookup(){
+  if (loadedRow || $('mEdit').classList.contains('on')) { badges(); return; }
+  const u = $('unit').value.trim(), m = $('mn').value.trim();
+  if (!u) { vocResolved = true; return; }
+  const seq = ++lookSeq;
+  $('vocNote').innerHTML = '<span class="spin"></span> Looking in the WH list…';
+  try {
+    const r = await api('tvLookup', { sn: u, mn: m });
+    if (seq !== lookSeq) return;
+    $('vocPicks').innerHTML = ''; vocResolved = true; byMn = false;
+    if (r.existing) { $('vocNote').textContent = ''; showDup(r.existing, false); return; }
+    if (r.model && !$('model').value) setSelect('model', r.model);
+    if (r.size && !$('size').value) setSelect('size', r.size);
+    if (!r.listed) { $('vocNote').textContent = 'This TV is not in the WH list. Type the VOC if you know it; it is saved as a new row.'; fillSize(); return; }
+    let note = 'WH list S.No ' + r.listNo + '.';
+    if (r.via === 'mn') { byMn = true; note = 'Found by MN: the WH list has this TV as ' + r.listSn + ' (S.No ' + r.listNo + '). Saving corrects the SN.'; }
+    if (r.listMn && m && r.listMn !== m.toUpperCase()) note += ' The list shows a different MN (' + r.listMn + '); check the back label.';
+    else if (r.listMn && !m) note += ' MN in the list: ' + r.listMn + '. Scan the label to confirm it.';
+    $('vocNote').textContent = note;
+    if (r.vocs.length === 1) { if (!$('voc').value.trim()) $('voc').value = r.vocs[0].text; }
+    else if (r.vocs.length > 1 && !$('voc').value.trim()) {
+      vocResolved = false;
+      $('vocPicks').innerHTML = '<div class="note">This TV is in the list ' + r.vocs.length + ' times. Pick the VOC:</div>' + r.vocs.map((o, i) =>
+        '<button type="button" class="vocpick" data-i="' + i + '">' + esc(o.text) + ' <span class="muted small">(S.No ' + esc(o.no) + ')</span></button>').join('');
+      $('vocPicks').onclick = e => { const p = e.target.closest('.vocpick'); if (!p) return; $('voc').value = r.vocs[p.dataset.i].text; $('vocPicks').innerHTML = ''; vocResolved = true; saveDraftSoon(); };
+    }
+    fillSize(); saveDraftSoon();
+  } catch (e) { if (seq === lookSeq) { $('vocNote').textContent = 'WH list lookup failed: ' + e.message; vocResolved = true; } }
+}
+$('voc').addEventListener('input', () => { if ($('voc').value.trim()) { vocResolved = true; $('vocPicks').innerHTML = ''; } });
+let lastUnit = '';
+const NEXT = { unit: 'mn', mn: 'model', inside: 'mrpSn', mrpSn: 'mrpMn', mrpMn: 'result0' };
+['unit','mn','inside','mrpSn','mrpMn'].forEach(id => {
+  $(id).addEventListener('change', () => {
+    const v = $(id).value.trim(); $(id).value = /^no\s*power$/i.test(v) ? 'No Power' : v.toUpperCase();
+    if (id === 'unit' && !loadedRow && $('unit').value !== lastUnit) {
+      if (lastUnit) { $('voc').value = ''; $('model').value = ''; $('size').value = ''; }   // another TV: drop what the first one filled in
+      lastUnit = $('unit').value;
+    }
+    badges();
+    if (id === 'unit' || id === 'mn') { if (id === 'mn') fillSize(); lookup(); }
+  });
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $(id).dispatchEvent(new Event('change')); $(NEXT[id]).focus(); } });
+});
+document.querySelectorAll('[data-fill]').forEach(b => b.addEventListener('click', () => {
+  b.dataset.fill.split(',').forEach(id => { $(id).value = b.dataset.val; });
+  badges(); saveDraftSoon();
+}));
+
+/* ===================== MODE / LOAD ===================== */
+function setMode(edit){
+  setModeUi(edit);
+  if (!edit) resetForm(true); else $('loadUnit').focus();
+}
+$('mNew').addEventListener('click', () => { if (confirmLeave()) setMode(false); });
+$('mEdit').addEventListener('click', () => setMode(true));
+$('loadBtn').addEventListener('click', () => loadRecord($('loadUnit').value));
+$('loadUnit').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadRecord($('loadUnit').value); } });
+async function loadRecord(u){
+  u = String(u || '').trim().toUpperCase();
+  if (!u) { $('loadMsg').textContent = 'Enter a TV Back SN.'; return; }
+  showTab('inspect'); setModeUi(true);
+  $('loadUnit').value = u; $('loadMsg').innerHTML = '<span class="spin"></span> Loading…';
+  try {
+    const r = await api('tvRecord', { sn: u });
+    if (!r.found) { $('loadMsg').textContent = 'No saved inspection for ' + u + '.'; return; }
+    resetForm(false);
+    const d = r.data;
+    loadedRow = r.row; loadedUnit = d.sn; lastUnit = d.sn;
+    $('unit').value = d.sn; $('mn').value = d.mn; $('inside').value = d.inside; $('mrpSn').value = d.mrpSn; $('mrpMn').value = d.mrpMn;
+    setSelect('model', d.model); setSelect('size', d.size); $('voc').value = d.voc; resultSet(d.result);
+    accSet(d.acc); $('varun').value = d.varun; $('rem').value = d.remarks;
+    $('loadMsg').textContent = 'Loaded row ' + r.row + (d.ts ? ' · checked ' + d.ts : '') + ' by ' + (d.inspector || '?') + '. Change what you need and save.';
+    badges();
+    photos = (d.photos || []).map(id => ({ key: id, id: id, status: 'done', thumb: '' }));
+    renderPhotos(); loadThumbs(d.photos || []);
+  } catch (e) { $('loadMsg').textContent = 'Could not load: ' + e.message; }
+}
+function setModeUi(edit){ $('mNew').classList.toggle('on', !edit); $('mEdit').classList.toggle('on', edit); $('loadBox').classList.toggle('hidden', !edit); }
+function setSelect(id, val){
+  const s = $(id); if (!val) { s.selectedIndex = 0; return; }
+  if (![...s.options].some(o => o.value === val)) { const o = document.createElement('option'); o.value = val; o.textContent = val; s.appendChild(o); }
+  s.value = val;
+}
+
+/* ===================== ALREADY SAVED ===================== */
+let dupUnit = '';
+function showDup(x, onSave){
+  dupUnit = String(x.unit || $('unit').value).trim().toUpperCase();
+  $('dupText').innerHTML = '<b>' + esc(dupUnit) + '</b> is already saved in the sheet (row ' + esc(x.row) + ')' +
+    (x.ts ? '<br>Saved: ' + esc(x.ts) : '') + (x.inspector ? ' by ' + esc(x.inspector) : '') + (x.status ? ' · Status: ' + esc(x.status) : '') +
+    '<br><br>' + (onSave ? 'Nothing new was saved, so there is no duplicate row.' : 'Saving it again is blocked.') + ' To change it, open the saved record.';
+  $('dupModal').classList.remove('hidden');
+  try { navigator.vibrate && navigator.vibrate([80, 60, 80]); } catch (e) {}
+}
+$('dupEdit').addEventListener('click', () => { closeModals(); loadRecord(dupUnit); });
+$('dupClear').addEventListener('click', () => { closeModals(); resetForm(true); $('unit').focus(); });
+
+/* ===================== RESET / SAVE ===================== */
+function resetForm(full){
+  loadedRow = 0; loadedUnit = ''; vocResolved = true; byMn = false; lastUnit = ''; lookSeq++;
+  ['unit','mn','inside','mrpSn','mrpMn','voc','varun','rem','other'].forEach(i => $(i).value = '');
+  ['model','size'].forEach(i => $(i).selectedIndex = 0);
+  resultSet('');
+  document.querySelectorAll('#acc input').forEach(r => r.checked = false);
+  $('vocPicks').innerHTML = ''; $('vocNote').textContent = '';
+  $('err').textContent = ''; $('err').classList.remove('show');
+  photos = []; renderPhotos();
+  if (full) { $('loadUnit').value = ''; $('loadMsg').textContent = ''; setModeUi(false); }
+  badges();
+  saveDraftSoon();
+}
+$('resetBtn').addEventListener('click', () => { if (confirmLeave()) { resetForm(true); $('result').classList.add('hidden'); } });
+function confirmLeave(){ return draftIsEmpty(collectDraft()) || window.confirm('Clear this form? Anything not saved will be lost.'); }
+function showErr(m){ $('err').textContent = m; $('err').classList.toggle('show', !!m); if (m) toast(m, 3500); }
+
+$('saveBtn').addEventListener('click', async () => {
+  if (busySave) return;
+  showErr('');
+  const editMode = $('mEdit').classList.contains('on');
+  if (editMode && !loadedRow) return showErr('Load a record first (enter the TV Back SN and tap Load).');
+  const need = [['unit','TV Back SN'],['mn','TV Back MN'],['model','Model'],['size','Size'],['inside','TV Inside SN (or No Power)'],['mrpSn','TV MRP SN (or N/A)'],['mrpMn','TV MRP MN (or N/A)']]
+    .filter(f => !$(f[0]).value.trim()).map(f => f[1]);
+  if (!resultGet()) need.push('WH QC validation result');
+  ACC.forEach((a, i) => { if (!accGet(i)) need.push(a); });
+  if (need.length) return showErr('Fill in: ' + need.join(', '));
+  if (!vocResolved) return showErr('This TV is in the WH list more than once. Pick the VOC before saving.');
+  if (photos.some(p => p.status === 'uploading')) return showErr('Wait for the photos to finish uploading.');
+  if (photos.some(p => p.status === 'failed')) return showErr('A photo failed to upload. Tap it to retry, or remove it.');
+  const val = id => $(id).value.trim();
+  const data = { sn: val('unit'), mn: val('mn'), inside: val('inside'), mrpSn: val('mrpSn'), mrpMn: val('mrpMn'), model: val('model'), size: val('size'),
+    voc: val('voc'), result: resultGet(), acc: ACC.map((a, i) => accGet(i)), varun: isNtf() ? val('varun') : '', remarks: val('rem'),
+    byMn: byMn, photos: photos.filter(p => p.id).map(p => p.id) };
+  if (editMode) { data.row = loadedRow; data.loadedUnit = loadedUnit; }
+  busySave = true;
+  const b = $('saveBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Saving…';
+  try {
+    const r = await api(editMode ? 'tvUpdate' : 'tvSave', { data: data });
+    if (r.duplicate) { showDup(r, true); return; }
+    $('result').innerHTML = '<b>' + (editMode ? 'Updated row ' : 'Saved in row ') + r.row + '.</b> ' + esc(r.unit) + ' · ' + esc(data.result) +
+      (data.photos.length ? ' · ' + data.photos.length + ' photo(s)' : '') + '<br>Serial check: ' + esc(r.check) +
+      (r.status === 'Open' ? '<br>NTF: waiting for Varun\'s remark.' : '') + (r.warning ? '<br><i>' + esc(r.warning) + '</i>' : '');
+    $('result').classList.remove('hidden');
+    resetForm(true);
+    refreshFeed();
+    window.scrollTo(0, 0);
+    toast('Saved ✓');
+    $('unit').focus({ preventScroll: true });
+  } catch (e) {
+    showErr('Save failed: ' + e.message + ' — your entries are kept. Tap Save again: if it was already saved, you will be told and no duplicate is made.');
+  } finally {
+    busySave = false; b.disabled = false; b.textContent = 'Save inspection';
+  }
+});
+
+/* ===================== PHOTOS ===================== */
+function renderPhotos(){
+  saveDraftSoon();
+  $('photos').innerHTML = photos.map(p =>
+    '<div class="ph' + (p.status === 'failed' ? ' fail' : '') + '" data-k="' + esc(p.key) + '">' +
+      (p.thumb ? '<img src="' + p.thumb + '" alt="">' : '') +
+      (p.id && p.status === 'done' ? '<a href="https://drive.google.com/file/d/' + esc(p.id) + '/view" target="_blank" rel="noopener" title="Open full photo"></a>' : '') +
+      '<button class="x" type="button" data-del="' + esc(p.key) + '" title="Remove">×</button>' +
+      (p.status === 'uploading' ? '<div class="st"><span class="spin"></span> Uploading</div>' : p.status === 'failed' ? '<div class="st" data-retry="' + esc(p.key) + '">Failed — tap to retry</div>' : '') +
+    '</div>').join('');
+}
+$('photos').addEventListener('click', async e => {
+  const d = e.target.closest('[data-del]');
+  if (d) {
+    const p = photos.find(x => x.key === d.dataset.del); if (!p) return;
+    if (!confirm('Remove this photo?')) return;
+    photos = photos.filter(x => x !== p); renderPhotos();
+    // A photo taken in this session and not yet saved to a record is deleted from Drive too.
+    if (p.id && p.fresh) api('deletePhoto', { id: p.id }).catch(() => {});
+    return;
+  }
+  const r = e.target.closest('[data-retry]');
+  if (r) { const p = photos.find(x => x.key === r.dataset.retry); if (p) uploadPhoto(p); }
+});
+
+async function loadThumbs(ids){
+  if (!ids.length) return;
+  try {
+    const r = await api('photoThumbs', { ids: ids });
+    photos.forEach(p => { const t = r.thumbs[p.id]; if (t && t.data) p.thumb = t.data; });
+    renderPhotos();
+  } catch (e) {}
+}
+
+function readImage(blob){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read the image.')); };
+    img.src = url;
+  });
+}
+function toJpeg(src, max, q){
+  const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const ctx = c.getContext('2d'); ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', q);
+}
+async function addPhotoFromSource(src){
+  if (!$('unit').value.trim()) { toast('Scan the TV Back SN first, then take photos.', 3500); return; }
+  const p = { key: 'p' + Date.now() + Math.random().toString(36).slice(2, 6), status: 'uploading', fresh: true,
+    full: toJpeg(src, PHOTO_MAX, 0.82), thumb: toJpeg(src, THUMB_MAX, 0.7) };
+  photos.push(p); renderPhotos();
+  uploadPhoto(p);
+  return p;
+}
+const upQueue = []; let upBusy = false;
+function uploadPhoto(p){ p.status = 'uploading'; renderPhotos(); upQueue.push(p); pump(); }
+async function pump(){
+  if (upBusy) return; upBusy = true;
+  while (upQueue.length) {
+    const p = upQueue.shift();
+    if (!photos.includes(p)) continue;
+    try {
+      const r = await api('photo', { unit: $('unit').value.trim(), image: p.full, thumb: p.thumb });
+      p.id = r.id; p.status = 'done'; p.full = null;
+    } catch (e) { p.status = 'failed'; toast('Photo upload failed: ' + e.message, 3500); }
+    renderPhotos();
+  }
+  upBusy = false;
+}
+$('galBtn').addEventListener('click', () => $('fileIn').click());
+$('fileIn').addEventListener('change', async e => { await handleFiles(e.target.files); e.target.value = ''; });
+$('capIn').addEventListener('change', async e => { await handleFiles(e.target.files); e.target.value = ''; });
+async function handleFiles(files){
+  for (const f of files) {
+    try { const img = await readImage(f); await addPhotoFromSource(img); } catch (err) { toast(err.message); }
+  }
+}
+
+/* ===================== CAMERA (live) + BARCODE ===================== */
+let camStream = null, camFacing = 'environment', camMode = 'photo', scanTarget = null, scanTimer = null;
+let detector = null, scanEngine = '', scanBusy = false, torchOn = false;
+let lastRead = '', lastReadAt = 0, readCount = 0, scanDone = false;
+const hasLiveCam = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+
+/** TV labels carry two barcodes: SN (12 characters, 0-9 and A-F) and MN (15 digits). The field being scanned decides which one counts. */
+const isSn = v => /^[0-9A-F]{12}$/.test(v), isMn = v => /^\d{15}$/.test(v);
+const PAIR = { unit: 'mn', mn: 'unit', mrpSn: 'mrpMn', mrpMn: 'mrpSn' };
+function wantsMn(){ return scanTarget === 'mn' || scanTarget === 'mrpMn'; }
+function cleanCode(v){ return String(v || '').trim().toUpperCase().replace(/^(S\/?N|M\/?N)\s*[:#-]?\s*/, '').replace(/[\s:]+/g, ''); }
+function looksLikeSerial(v){ return wantsMn() ? isMn(v) : isSn(v); }
+
+function camTrack(){ return camStream ? camStream.getVideoTracks()[0] : null; }
+function setScanMsg(t){ $('scanMsg').textContent = t; $('scanMsg').classList.toggle('hidden', !t); if (t && $('cam').classList.contains('hidden')) toast(t, 3500); }
+
+async function openCam(mode, target){
+  camMode = mode; scanTarget = target || null;
+  if (!hasLiveCam) { if (mode === 'photo') $('capIn').click(); else { $('cam').classList.remove('hidden'); $('camAim').classList.add('hidden'); $('camShot').classList.add('hidden'); $('camSnap').classList.remove('hidden'); setScanMsg('Live camera is not available here. Use 📸 Photo scan.'); } return; }
+  if (mode === 'photo' && !$('unit').value.trim()) { toast('Scan the TV Back SN first, then take photos.', 3500); return; }
+  $('cam').classList.remove('hidden');
+  const label = { unit: 'TV Back SN', mn: 'TV Back MN', mrpSn: 'TV MRP SN', mrpMn: 'TV MRP MN', loadUnit: 'TV Back SN' }[target] || 'serial number';
+  $('camTitle').textContent = mode === 'photo' ? 'Photo · ' + $('unit').value.trim() : 'Scan ' + label;
+  $('camShot').classList.toggle('hidden', mode !== 'photo');
+  $('camSnap').classList.toggle('hidden', mode !== 'scan');
+  $('camAim').classList.toggle('hidden', mode !== 'scan');
+  $('camAim').classList.remove('ok');
+  $('camStrip').innerHTML = ''; $('camInfo').textContent = '';
+  setScanMsg('');
+  await startStream();
+  if (mode === 'scan' && camStream) startScan();
+}
+
+async function startStream(){
+  stopStream();
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+      facingMode: { ideal: camFacing }, width: { ideal: camMode === 'scan' ? 3840 : 2560 }, height: { ideal: camMode === 'scan' ? 2160 : 1440 } } });
+    $('camVideo').srcObject = camStream;
+    await $('camVideo').play().catch(() => {});
+    setupTrackControls();
+  } catch (e) {
+    closeCam();
+    if (camMode === 'photo') { toast('Live camera blocked — opening the phone camera instead.', 3000); $('capIn').click(); }
+    else { toast('Live camera was refused — opening the phone camera to scan from a photo.', 3500); $('scanFileIn').click(); }
+  }
+}
+
+function setupTrackControls(){
+  const tr = camTrack(); if (!tr) return;
+  let caps = {};
+  try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (e) {}
+  torchOn = false; updTorchBtn();
+  $('camTorch').classList.toggle('hidden', !caps.torch);
+  const adv = {};
+  if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+  if (caps.zoom && caps.zoom.max > caps.zoom.min) {
+    const z = $('camZoom');
+    z.min = caps.zoom.min; z.max = Math.min(caps.zoom.max, 8); z.step = caps.zoom.step || 0.1;
+    // A little zoom lets the phone stay far enough away to focus on a small label.
+    const want = camMode === 'scan' ? Math.min(2, caps.zoom.max) : caps.zoom.min;
+    z.value = Math.max(caps.zoom.min, want);
+    adv.zoom = Number(z.value);
+    $('zoomVal').textContent = Number(z.value).toFixed(1) + '×';
+    $('zoomRow').classList.remove('hidden');
+  } else {
+    $('zoomRow').classList.add('hidden');
+  }
+  if (Object.keys(adv).length) tr.applyConstraints({ advanced: [adv] }).catch(() => {});
+}
+
+function updTorchBtn(){
+  const b = $('camTorch');
+  b.textContent = torchOn ? '🔦 Torch on' : '🔦 Torch off';
+  b.classList.toggle('on', torchOn);
+}
+$('camTorch').addEventListener('click', async () => {
+  const tr = camTrack(); if (!tr) return;
+  try { await tr.applyConstraints({ advanced: [{ torch: !torchOn }] }); torchOn = !torchOn; }
+  catch (e) { toast('The torch is not available on this camera.'); }
+  updTorchBtn();
+});
+$('camZoom').addEventListener('input', () => {
+  const v = Number($('camZoom').value);
+  $('zoomVal').textContent = v.toFixed(1) + '×';
+  const tr = camTrack(); if (tr) tr.applyConstraints({ advanced: [{ zoom: v }] }).catch(() => {});
+});
+
+function stopStream(){
+  if (camStream) {
+    const tr = camTrack();
+    if (tr && torchOn) { try { tr.applyConstraints({ advanced: [{ torch: false }] }); } catch (e) {} }
+    camStream.getTracks().forEach(t => t.stop()); camStream = null;
+  }
+  torchOn = false;
+}
+function closeCam(){ clearInterval(scanTimer); scanTimer = null; stopStream(); $('cam').classList.add('hidden'); setScanMsg(''); }
+$('camDone').addEventListener('click', closeCam);
+$('camFlip').addEventListener('click', async () => {
+  camFacing = camFacing === 'environment' ? 'user' : 'environment';
+  clearInterval(scanTimer); scanTimer = null;
+  await startStream();
+  if (camMode === 'scan' && camStream) startScan();
+});
+
+let shots = 0;
+$('camShot').addEventListener('click', async () => {
+  const v = $('camVideo'); if (!v.videoWidth) return;
+  $('camFlash').style.opacity = .85; setTimeout(() => $('camFlash').style.opacity = 0, 120);
+  if (navigator.vibrate) navigator.vibrate(30);
+  const p = await addPhotoFromSource(v);
+  if (p) {
+    shots++;
+    const im = document.createElement('img'); im.src = p.thumb; $('camStrip').prepend(im);
+    while ($('camStrip').children.length > 4) $('camStrip').lastChild.remove();
+    $('camInfo').textContent = photos.length + ' photo(s) · uploading live';
+  }
+});
+$('camBtn').addEventListener('click', () => openCam('photo'));
+
+/* ---- barcode engine: ZXing-C++ (WebAssembly), plus the phone's own detector where it exists ---- */
+const ZXW_URL = 'https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.9/dist/iife/reader/index.js';
+const ZXW_OPTS = { formats: ['Code128', 'Code39', 'Code93', 'QRCode'], tryHarder: true, tryRotate: true, tryInvert: true, tryDownscale: true, maxNumberOfSymbols: 4 };
+let zxwReady = null;
+function loadZxw(){
+  if (!zxwReady) {
+    zxwReady = new Promise((res, rej) => {
+      if (window.ZXingWASM) return res();
+      const s = document.createElement('script'); s.src = ZXW_URL; s.async = true;
+      s.onload = () => window.ZXingWASM ? res() : rej(new Error('Scanner did not load'));
+      s.onerror = () => rej(new Error('Scanner did not load'));
+      document.head.appendChild(s);
+    }).then(() => ZXingWASM.prepareZXingModule({ fireImmediately: true }))
+      .catch(e => { zxwReady = null; throw e; });
+  }
+  return zxwReady;
+}
+async function pickEngines(){
+  const eng = { wasm: false, native: false };
+  try { await loadZxw(); eng.wasm = true; } catch (e) {}
+  if ('BarcodeDetector' in window) {
+    try {
+      const have = await BarcodeDetector.getSupportedFormats();
+      const f = ['code_128', 'code_39', 'code_93', 'qr_code'].filter(x => have.includes(x));
+      if (f.length) { detector = new BarcodeDetector({ formats: f }); eng.native = true; }
+    } catch (e) {}
+  }
+  if (!eng.wasm && !eng.native) throw new Error('No barcode engine');
+  return eng;
+}
+
+// Each frame is read in turn as: straight, straight with a second threshold method, and turned
+// ±12°, ±24°, ±36° — so a label held at a slant (or sideways, which ZXing turns itself) still reads.
+const SCAN_PASSES = [{ a: 0 }, { crop: 0.55 }, { a: 0, b: 'GlobalHistogram' }, { a: 12 }, { a: -12 }, { a: 24 }, { a: -24 }, { a: 36 }, { a: -36 }];
+let scanCanvas = null, scanPass = 0;
+function frameData(v, pass){
+  if (!scanCanvas) scanCanvas = document.createElement('canvas');
+  const P = SCAN_PASSES[pass] || SCAN_PASSES[0];
+  const vw = v.videoWidth || v.naturalWidth, vh = v.videoHeight || v.naturalHeight;
+  if (P.crop) {
+    // Middle of the frame at the camera's full resolution — nothing is shrunk, so fine bars stay sharp.
+    const cw = Math.round(vw * P.crop), ch = Math.round(vh * P.crop);
+    scanCanvas.width = cw; scanCanvas.height = ch;
+    const c2 = scanCanvas.getContext('2d', { willReadFrequently: true });
+    c2.setTransform(1, 0, 0, 1, 0, 0);
+    c2.drawImage(v, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, cw, ch);
+    return c2.getImageData(0, 0, cw, ch);
+  }
+  const scale = Math.min(1, 1920 / Math.max(vw, vh));
+  const w = Math.round(vw * scale), h = Math.round(vh * scale);
+  scanCanvas.width = w; scanCanvas.height = h;
+  const ctx = scanCanvas.getContext('2d', { willReadFrequently: true });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, w, h);
+  if (P.a) { ctx.translate(w / 2, h / 2); ctx.rotate(P.a * Math.PI / 180); ctx.translate(-w / 2, -h / 2); }
+  ctx.drawImage(v, 0, 0, w, h);
+  return ctx.getImageData(0, 0, w, h);
+}
+async function wasmRead(src, pass){
+  const P = SCAN_PASSES[pass] || SCAN_PASSES[0];
+  const opts = Object.assign({}, ZXW_OPTS, P.b ? { binarizer: P.b } : {});
+  const res = await ZXingWASM.readBarcodes(frameData(src, pass), opts);
+  return res.filter(r => r.isValid && r.text).map(r => r.text);
+}
+
+let scanEngines = null, imgCap = null, scanStartedAt = 0, lastHiRes = 0;
+/* Every few seconds without a read, take a full-resolution still from the camera (phones that support it) and read that. */
+async function hiResTry(){
+  lastHiRes = Date.now();
+  let blob = null;
+  try { blob = await imgCap.takePhoto(torchOn ? {} : { fillLightMode: 'off' }); }
+  catch (e) { try { blob = await imgCap.takePhoto(); } catch (e2) { imgCap = null; return []; } }
+  if (!blob || scanDone) return [];
+  let vals = (await ZXingWASM.readBarcodes(blob, ZXW_OPTS)).filter(r => r.isValid && r.text).map(r => r.text);
+  if (!vals.some(x => looksLikeSerial(cleanCode(x)))) {
+    const img = await readImage(blob);
+    for (let p = 0; p < SCAN_PASSES.length && !vals.some(x => looksLikeSerial(cleanCode(x))); p++) vals = vals.concat(await wasmRead(img, p));
+  }
+  return vals;
+}
+async function startScan(){
+  lastRead = ''; readCount = 0; scanDone = false; scanPass = 0;
+  setScanMsg('Starting scanner…');
+  try { scanEngines = await pickEngines(); }
+  catch (e) { setScanMsg('The scanner could not load. Check the internet, use 📸 Photo scan, or type the serial number.'); return; }
+  setScanMsg('Fit the barcode in the box — straight or sideways. Tap the screen to focus. Use the torch if it is dark.');
+  imgCap = null;
+  try { const tr = camTrack(); if (tr && 'ImageCapture' in window && scanEngines.wasm) imgCap = new ImageCapture(tr); } catch (e) {}
+  scanStartedAt = Date.now(); lastHiRes = 0;
+  clearInterval(scanTimer);
+  scanTimer = setInterval(scanTick, 90);
+}
+async function scanTick(){
+  if (scanBusy || scanDone) return;
+  const v = $('camVideo'); if (!v.videoWidth || v.readyState < 2) return;
+  scanBusy = true;
+  try {
+    let vals = [];
+    const now = Date.now();
+    if (imgCap && now - scanStartedAt > 1800 && now - lastHiRes > 2600) {
+      setScanMsg('Taking a sharp full-resolution shot… hold still');
+      vals = await hiResTry();
+      if (!scanDone && !vals.some(x => looksLikeSerial(cleanCode(x)))) setScanMsg('Fit the barcode in the box — straight or sideways. Tap the screen to focus. Use the torch if it is dark.');
+      handleReads(vals, true);
+      return;
+    }
+    if (scanEngines.native) {
+      try { vals = (await detector.detect(v)).map(c => c.rawValue); } catch (e) {}
+    }
+    if (!vals.some(x => looksLikeSerial(cleanCode(x))) && scanEngines.wasm) {
+      const pass = scanPass++ % SCAN_PASSES.length;
+      vals = vals.concat(await wasmRead(v, pass));
+    }
+    handleReads(vals, false);
+  } catch (e) {} finally { scanBusy = false; }
+}
+function strongSerial(v){ return /^\d{15}$/.test(v); }
+function handleReads(raw, fromPhoto){
+  if (scanDone) return;
+  const vals = raw.map(cleanCode).filter(Boolean);
+  if (!vals.length) return;
+  const good = vals.filter(looksLikeSerial);
+  if (!good.length) { setScanMsg('Read ' + vals[0] + ' — that is not ' + (wantsMn() ? 'an MN (15 digits). Point at the MN barcode.' : 'a TV SN (12 characters). Point at the SN barcode.')); return; }
+  const val = good[0], now = Date.now();
+  const other = vals.find(wantsMn() ? isSn : isMn), pair = PAIR[scanTarget];
+  // Code 128 carries its own check digit, so a 15-digit serial is accepted on the first read.
+  // Anything else must be read twice in a row.
+  if (val === lastRead && now - lastReadAt < 3000) readCount++; else { lastRead = val; readCount = 1; }
+  lastReadAt = now;
+  if (!fromPhoto && !strongSerial(val) && readCount < 2) { setScanMsg('Reading ' + val + ' … hold steady'); return; }
+  scanDone = true;
+  $('camAim').classList.add('ok');
+  setScanMsg('✓ ' + val);
+  if (navigator.vibrate) navigator.vibrate([40, 40, 80]);
+  beep();
+  setTimeout(() => {
+    closeCam();
+    const from = scanTarget;
+    if (other && pair && !$(pair).value) $(pair).value = other;       // both barcodes were in view
+    $(from).value = val; $(from).dispatchEvent(new Event('change'));
+    toast('Scanned ' + val);
+    if (from === 'loadUnit') loadRecord(val);
+    else if ((from === 'unit' || from === 'mrpSn') && !$(pair).value && $('dupModal').classList.contains('hidden')) setTimeout(() => openCam('scan', pair), 350);
+  }, 300);
+}
+let audioCtx = null;
+function beep(){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = 1800; g.gain.value = 0.08; o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + 0.09);
+  } catch (e) {}
+}
+
+/* Photo scan: the phone's own camera app takes a sharp full-resolution picture, then it is decoded. */
+$('camSnap').addEventListener('click', () => { $('scanFileIn').click(); });
+$('scanFileIn').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  setScanMsg('Reading the photo…');
+  try {
+    await loadZxw();
+    // Full-resolution read first, then every straightened pass on the photo.
+    let vals = await ZXingWASM.readBarcodes(f, ZXW_OPTS).then(r => r.filter(x => x.isValid).map(x => x.text));
+    if (!vals.some(x => looksLikeSerial(cleanCode(x)))) {
+      const img = await readImage(f);
+      for (let p = 0; p < SCAN_PASSES.length && !vals.some(x => looksLikeSerial(cleanCode(x))); p++) vals = vals.concat(await wasmRead(img, p));
+    }
+    if (!vals.length) { setScanMsg('No barcode found in that photo. Hold the phone steady, fill the screen with the SN label, and try again.'); return; }
+    handleReads(vals, true);
+  } catch (err) { setScanMsg('Could not read the photo: ' + err.message); }
+});
+
+/* Tap the picture to focus on that spot (phones that support it). */
+$('camVideo').addEventListener('click', async e => {
+  const tr = camTrack(); if (!tr) return;
+  let caps = {}; try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (err) {}
+  if (!Array.isArray(caps.focusMode)) return;
+  const r = $('camVideo').getBoundingClientRect();
+  const pt = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  try {
+    if (caps.focusMode.includes('single-shot')) await tr.applyConstraints({ advanced: [{ focusMode: 'single-shot', pointsOfInterest: [pt] }] });
+    if (caps.focusMode.includes('continuous')) setTimeout(() => tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}), 1500);
+  } catch (err) {}
+});
+document.querySelectorAll('[data-scan]').forEach(b => b.addEventListener('click', () => openCam('scan', b.dataset.scan)));
+document.addEventListener('visibilitychange', () => { if (document.hidden && !$('cam').classList.contains('hidden')) closeCam(); });
+
+/* ===================== LIVE FEED / NTF OPEN / PENDING ===================== */
+function feedRow(it){
+  return '<div class="it" data-unit="' + esc(it.unit) + '"><div><div class="sn">' + esc(it.unit) + ' <span class="muted small">' + esc(it.model) + ' · ' + esc(it.size) + '"</span></div>' +
+    '<div class="meta">' + esc(it.inspector) + ' · ' + esc(it.ts) + '</div>' +
+    '<div class="meta"><b>' + esc(it.result) + '</b> · VOC: ' + esc(it.voc) + (/^Mismatch/.test(it.check) ? ' · <span style="color:var(--ng)">' + esc(it.check) + '</span>' : '') + '</div></div>' +
+    '<div class="r">' + (it.status === 'Open' ? '<span class="badge b-warn">Open</span>' : '<span class="badge b-ok">Closed</span>') + (it.photos ? '<div class="meta">📷 ' + it.photos + '</div>' : '') + '</div></div>';
+}
+async function refreshFeed(){
+  try {
+    const r = await api('tvFeed', { limit: 40 });
+    $('kT').textContent = r.today; $('kD').textContent = r.done; $('kP').textContent = r.pending; $('kO').textContent = r.open.length;
+    $('openCnt').textContent = r.open.length; $('pendCnt').textContent = r.pending;
+    $('feedTime').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    $('feedList').innerHTML = r.items.length ? r.items.map(feedRow).join('') : '<div class="note">No TVs checked yet.</div>';
+    $('openList').innerHTML = r.open.length ? r.open.map(feedRow).join('') : '<div class="note">No NTF cases are waiting.</div>';
+  } catch (e) { $('feedTime').textContent = 'Offline · ' + e.message; }
+}
+['feedList','openList'].forEach(id => $(id).addEventListener('click', e => {
+  const it = e.target.closest('.it[data-unit]'); if (!it) return;
+  if (!confirmLeave()) return;
+  loadRecord(it.dataset.unit);
+}));
+$('feedRefresh').addEventListener('click', refreshFeed);
+
+let pending = [];
+async function loadPending(){
+  if (!pending.length) $('pendNote').innerHTML = '<span class="spin"></span> Loading…';
+  try { pending = (await api('tvPending')).items; renderPending(); }
+  catch (e) { $('pendNote').textContent = 'Could not load the list: ' + e.message; }
+}
+function renderPending(){
+  const q = $('pendFind').value.trim().toLowerCase();
+  const hit = pending.filter(p => !q || p.no === q || (p.unit + ' ' + p.mn + ' ' + p.voc).toLowerCase().includes(q));
+  $('pendNote').textContent = hit.length + ' of ' + pending.length + ' pending' + (hit.length > 100 ? '. Showing the first 100; search to narrow it.' : '.') + ' Tap a TV to start.';
+  $('pendList').innerHTML = hit.slice(0, 100).map(p => '<div class="it" data-unit="' + esc(p.unit) + '"><div><div class="sn">' + esc(p.unit) + ' <span class="muted small">' + (p.size ? esc(p.size) + '"' : '') + '</span></div>' +
+    '<div class="meta">MN ' + esc(p.mn || '–') + '</div><div class="meta">' + esc(p.voc || 'No VOC in the list') + '</div></div><div class="r meta">S.No ' + esc(p.no) + '</div></div>').join('');
+}
+$('pendFind').addEventListener('input', renderPending);
+$('pendList').addEventListener('click', e => {
+  const it = e.target.closest('.it[data-unit]'); if (!it || !confirmLeave()) return;
+  resetForm(true); showTab('inspect');
+  $('unit').value = it.dataset.unit.split('/')[0].trim(); $('unit').dispatchEvent(new Event('change'));
+});
+$('syncBtn').addEventListener('click', async () => {
+  const b = $('syncBtn'); b.disabled = true; b.innerHTML = '<span class="spin"></span> Updating…';
+  try {
+    const r = await api('tvSync');
+    toast(r.added || r.linked ? r.added + ' new TV(s) added from the WH list' + (r.duplicates ? ', ' + r.duplicates + ' of them duplicate SN' : '') + '.' : 'No new TVs in the WH list.', 5000);
+    loadPending(); refreshFeed();
+  } catch (e) { toast('Update failed: ' + e.message, 6000); }
+  finally { b.disabled = false; b.textContent = 'Update from WH list'; }
+});
+
+/* ===================== DRAFT (auto-saved on this phone) ===================== */
+let draftTimer = null;
+const DRAFT_IDS = ['loadUnit','unit','mn','inside','mrpSn','mrpMn','model','size','voc','varun','rem'];
+function draftKey(){ return 'tv_draft_' + (me ? me.id : 'anon'); }
+function collectDraft(){
+  const f = {}; DRAFT_IDS.forEach(i => f[i] = $(i).value);
+  return { v: 1, edit: $('mEdit').classList.contains('on'), loadedRow: loadedRow, loadedUnit: loadedUnit, byMn: byMn, f: f,
+    result: resultGet(), other: $('result0').value === '__other', acc: ACC.map((a, i) => accGet(i)),
+    photos: photos.filter(p => p.id && p.status === 'done').map(p => ({ id: p.id, thumb: p.thumb || '', fresh: !!p.fresh })) };
+}
+function draftIsEmpty(d){ return !DRAFT_IDS.some(i => i !== 'loadUnit' && d.f[i]) && !d.result && !d.acc.some(Boolean) && !d.photos.length && !d.loadedRow && !photos.length; }
+function saveDraftNow(){
+  clearTimeout(draftTimer);
+  if (!me || !CFG) return;
+  const d = collectDraft();
+  if (draftIsEmpty(d)) { store.del(draftKey()); return; }
+  try { localStorage.setItem(draftKey(), JSON.stringify(d)); }
+  catch (e) { d.photos.forEach(p => p.thumb = ''); store.set(draftKey(), JSON.stringify(d)); } // storage full: keep the photo links, drop the previews
+}
+function saveDraftSoon(){ clearTimeout(draftTimer); draftTimer = setTimeout(saveDraftNow, 300); }
+function readDraft(){ try { const d = JSON.parse(store.get(draftKey()) || 'null'); return d && d.v === 1 ? d : null; } catch (e) { return null; } }
+function applyDraft(d){
+  setModeUi(!!d.edit);
+  loadedRow = d.loadedRow || 0; loadedUnit = d.loadedUnit || ''; byMn = !!d.byMn;
+  DRAFT_IDS.forEach(i => { if (i === 'model' || i === 'size') setSelect(i, d.f[i]); else $(i).value = d.f[i] || ''; });
+  lastUnit = $('unit').value;
+  if (d.other) { $('result0').value = '__other'; $('other').value = d.result || ''; resultUi(); } else resultSet(d.result);
+  accSet(d.acc);
+  photos = (d.photos || []).map(p => ({ key: p.id, id: p.id, status: 'done', thumb: p.thumb, fresh: p.fresh }));
+  renderPhotos();
+  const noThumb = photos.filter(p => !p.thumb).map(p => p.id); if (noThumb.length) loadThumbs(noThumb);
+  badges();
+  if (d.loadedRow) $('loadMsg').textContent = 'Restored your unsaved changes to row ' + d.loadedRow + '.';
+  else if ($('unit').value) lookup();
+  toast('Your unsaved inspection was restored.', 3500);
+}
+$('tab-inspect').addEventListener('input', saveDraftSoon);
+$('tab-inspect').addEventListener('change', saveDraftSoon);
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveDraftNow(); });
+window.addEventListener('pagehide', saveDraftNow);
+
+/* ===================== START ===================== */
+window.addEventListener('beforeunload', e => { if (photos.some(p => p.status === 'uploading') || busySave) { e.preventDefault(); e.returnValue = ''; } });
+(async function boot(){
+  if (!token) return showLogin();
+  try { const r = await api('me'); await startApp(r.user); }
+  catch (e) {
+    if (!token) return;                 // session ended: already on the way to the login page
+    clearInterval(feedTimer);
+    $('appView').classList.add('hidden');
+    $('bootMsg').classList.remove('hidden'); $('bootErr').textContent = e.message;
+  }
+})();
+</script>
+</body>
+</html>

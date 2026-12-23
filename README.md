@@ -21,3 +21,10 @@ Web portal for Lumio returned-unit QC inspections. Works on mobile and desktop.
 ## Changing the back end URL
 
 **API_URL** at the top of the script in **index.html** points at the Apps Script web app **/exec** URL. After changing the Apps Script code, use **Deploy → Manage deployments → Edit → New version** so the same URL keeps working.
+
+## TV QC (tv.html)
+
+- Same login IDs. **index.html** is the only sign-in page; the **Projector | TV** switch at the top changes tool.
+- Back end: **apps-script/TvPortal.gs**, called from **Portal.gs** for every action that starts with "tv".
+- Data: **TV_QC** tab (one row per TV) and **TV_Lists** tab (dropdown values) in the same Google Sheet, created on first use.
+- The pending list is read from the WH report on Drive (**SOURCE_ID** in TvPortal.gs). Admins pull in new TVs with **Pending > Update from WH list**. The report itself is never changed.
