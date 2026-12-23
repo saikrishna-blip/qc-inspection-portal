@@ -34,6 +34,7 @@ function portalHandle_(req) {
   if (a === 'login') return portalLogin_(req.userId, req.password);
 
   const user = portalAuth_(req.token);
+  if (a.indexOf('tv') === 0) return tvHandle_(a, user, req);   // TV QC (TvPortal.gs)
   switch (a) {
     case 'logout':
       CacheService.getScriptCache().remove('tok_' + req.token);
